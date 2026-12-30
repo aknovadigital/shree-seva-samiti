@@ -7,6 +7,7 @@ import '../core/i18n.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
+import 'booking.dart' show canBook;
 import 'onboarding.dart' show orgName;
 
 class YatrasTab extends ConsumerStatefulWidget {
@@ -51,7 +52,7 @@ class YatraCard extends StatelessWidget {
               Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Status(y['status']),
                 if (y['from_paise'] != null) Text('${t('From')} ${money(y['from_paise'])}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                if (y['status'] == 'registration_open') Text('${y['available']} ${t('seats left')}', style: const TextStyle(color: C.success, fontWeight: FontWeight.w600)),
+                if (y['status'] == 'registration_open' && y['from_paise'] != null) Text('${y['available']} ${t('seats left')}', style: const TextStyle(color: C.success, fontWeight: FontWeight.w600)),
               ]),
             ])),
       ]));
@@ -69,13 +70,14 @@ class YatraPage extends ConsumerWidget {
       Text('${y['name']}', style: tt.headlineSmall),
       Text('${day(y['start_date'])} - ${day(y['end_date'])}  •  ${(y['days'] as List).length} ${t('days')}'),
       if ('${y['description'] ?? ''}'.isNotEmpty) Text('${y['description']}', style: const TextStyle(height: 1.5)),
-      Panel(title: t('Travel category and price'), child: Column(children: [
+      Panel(title: t('Travel category and price'), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if ((y['categories'] as List).isEmpty) Text(t('Prices will be shared soon')),
         for (final c in (y['categories'] as List).cast<Json>()) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t('${c['name']}'), style: tt.titleMedium), Text('${t('Minor')} (${y['child_max_age'] + 1}-${y['minor_max_age']}): ${money(c['minor_paise'])}\n${t('Child')} (0-${y['child_max_age']}): ${money(c['child_paise'])}', style: const TextStyle(color: C.muted))])),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(money(c['adult_paise']), style: tt.titleMedium), if (open) Text(c['available'] > 0 ? '${c['available']} ${t('seats left')}' : t('Waiting list'), style: TextStyle(color: c['available'] > 0 ? C.success : C.warning))]),
         ])),
       ])),
-      Panel(title: t('Places'), child: Column(children: [
+      if ((y['stops'] as List).isNotEmpty) Panel(title: t('Places'), child: Column(children: [
         for (final s in (y['stops'] as List).cast<Json>()) ListTile(contentPadding: EdgeInsets.zero, leading: CircleAvatar(backgroundColor: C.sand, foregroundColor: C.maroon, child: Text('${s['seq']}')), title: Text(tr(s, 'name')), subtitle: Text('${t('Day')} ${s['from_day']}${s['to_day'] > s['from_day'] ? ' - ${s['to_day']}' : ''}  •  ${s['bus_provided'] == false ? t('No bus here') : t('Bus included')}${s['overnight'] == true ? '  •  ${t('Hotel stay')}' : ''}')),
       ])),
       Text(t('Day by day'), style: tt.titleLarge),
@@ -85,14 +87,14 @@ class YatraPage extends ConsumerWidget {
           if ((d['activities'] as List).isEmpty) Text(t('Timetable will be shared soon')),
         ]),
       ])),
-      Panel(title: t('Boarding stations'), child: Column(children: [for (final s in (y['stations'] as List).cast<Json>()) Pair(tn(s['name']), dayTime(s['departs_at']))])),
-      Panel(title: t('Included'), child: _Bullets(y['included'], Icons.check_circle_outline_rounded, C.success)),
-      Panel(title: t('Not included'), child: _Bullets(y['excluded'], Icons.remove_circle_outline_rounded, C.muted)),
+      if ((y['stations'] as List).isNotEmpty) Panel(title: t('Boarding stations'), child: Column(children: [for (final s in (y['stations'] as List).cast<Json>()) Pair(tn(s['name']), dayTime(s['departs_at']))])),
+      if ((y['included'] as List).isNotEmpty) Panel(title: t('Included'), child: _Bullets(y['included'], Icons.check_circle_outline_rounded, C.success)),
+      if ((y['excluded'] as List).isNotEmpty) Panel(title: t('Not included'), child: _Bullets(y['excluded'], Icons.remove_circle_outline_rounded, C.muted)),
       Panel(title: t('If you cancel'), child: Column(children: [for (final r in (y['cancellation_rules'] as List).cast<Json>()) Pair('${r['days_before']} ${t('days or more before departure')}', '${r['percent']}% ${t('charge')}')])),
       if (y['instructions'] != null) Panel(title: t('Instructions'), child: Text('${y['instructions']}')),
     ])), actions: [
-      IconButton(tooltip: t('Share'), icon: const Icon(Icons.share_outlined), onPressed: y == null ? null : () => SharePlus.instance.share(ShareParams(text: '${orgName()}\n${y['name']}\n${day(y['start_date'])} - ${day(y['end_date'])}\n${(y['stops'] as List).map((s) => tr(s, 'name')).join(', ')}\n${t('From')} ${money((y['categories'] as List).map((c) => c['adult_paise'] as int).fold<int>(1 << 40, (a, b) => a < b ? a : b))}'))),
-    ], bottom: open ? FilledButton(onPressed: () => ref.read(sessionProvider).value?.me == null ? context.push('/login') : context.push('/book/$id'), child: Text(t('Book this yatra'))) : null);
+      IconButton(tooltip: t('Share'), icon: const Icon(Icons.share_outlined), onPressed: y == null ? null : () => SharePlus.instance.share(ShareParams(text: '${orgName()}\n${y['name']}\n${day(y['start_date'])} - ${day(y['end_date'])}\n${(y['stops'] as List).map((s) => tr(s, 'name')).join(', ')}${(y['categories'] as List).isEmpty ? '' : '\n${t('From')} ${money((y['categories'] as List).map((c) => c['adult_paise'] as int).reduce((a, b) => a < b ? a : b))}'}'))),
+    ], bottom: !open || y == null ? null : !canBook(y) ? Text(t('Booking will start soon'), textAlign: TextAlign.center, style: tt.titleMedium) : FilledButton(onPressed: () => ref.read(sessionProvider).value?.me == null ? context.push('/login') : context.push('/book/$id'), child: Text(t('Book this yatra'))));
   }
 }
 

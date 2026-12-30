@@ -24,6 +24,9 @@ To start again: **Demo control centre**, **Empty everything**.
 - The free database is deleted 30 days after it is made, with 14 days to upgrade. Make a copy before that (below) or start again empty.
 - Anyone who has the address **and** the code can log in as any demo person. Change `DEMO_CODE` in Render under Environment whenever you like.
 
+## Low-cost hosting for real use
+One small rented server can run everything. Example, prices seen in December 2026, before tax: DigitalOcean Bangalore, 1 GB memory and 25 GB disk, $6 a month plus 30% for daily backups, $7.80 in total. The Samiti must then look after updates, so automatic updates and a tested second backup are needed before real yatri data goes in.
+
 ## Why not plain Cloudflare
 Cloudflare's free Workers cannot run this server: it needs PostgreSQL and about 170 MB of memory. Cloudflare Containers can run it, on the paid Workers plan ($5 a month at the time of writing), and still needs a PostgreSQL database elsewhere. Cloudflare remains the plan for the domain name, protection and file storage in production.
 

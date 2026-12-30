@@ -41,7 +41,7 @@ void main() {
     await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   });
 
-  Future<void> run(WidgetTester w, String who, {String? lang, bool? senior, List<String> pages = const [], bool tabs = true}) async {
+  Future<void> run(WidgetTester w, String who, {String? lang, bool? senior, List<String> pages = const [], bool tabs = true, bool book = false}) async {
     if (server == null) return markTestSkipped('Set SERVER to run this');
     final bad = <String>[], english = <String>{}, old = FlutterError.onError;
     await w.binding.setSurfaceSize(const Size(360, 740));
@@ -94,6 +94,38 @@ void main() {
       go.push(p.replaceAll(':y', '$y').replaceAll(':b', '$b'));
       await snap(p);
     }
+    if (book && y != null) {
+      // Taps through a real booking and a practice payment, the way a yatri does.
+      Future<void> tap(String text) async {
+        at = 'tap "$text"';
+        final f = find.text(text).last;
+        await w.ensureVisible(f);
+        for (var i = 0; i < 6; i++) { await w.pump(const Duration(milliseconds: 120)); } // let scrolling settle
+        await w.tap(f);
+        await snap('flow-${text.replaceAll(RegExp('[^A-Za-z]'), '')}');
+      }
+      go.go('/');
+      go.push('/yatra/$y');
+      await snap('flow-details');
+      await tap('Book this yatra');
+      await tap('Continue');
+      await tap('Add a person');
+      await w.enterText(find.byType(TextFormField).first, 'Phone Yatri');
+      await tap('Choose');
+      await tap('OK');
+      await tap('Save');
+      await tap('Continue');
+      await tap('I accept the terms and cancellation charges');
+      await tap('Confirm booking');
+      await tap('Pay now');
+      await tap(find.textContaining('Full ').evaluate().map((e) => (e.widget as Text).data!).last);
+      await tap('Continue');
+      await tap('Payment succeeds');
+      await snap('flow-paid');
+      if (find.text('Payment received').evaluate().isEmpty) bad.add('the payment was not received');
+      final l = (await api.get('/my/bookings') as List).where((b) => b['yatra_id'] == y);
+      if (l.isEmpty || l.first['balance_paise'] != 0) bad.add('the booking is not fully paid: $l');
+    }
     } catch (e, st) {
       bad.add('$who $at stopped: $e\n${st.toString().split('\n').take(6).join('\n')}');
     }
@@ -111,6 +143,7 @@ void main() {
   bool on(String n) => only == null || only!.split(',').contains(n);
   if (on('guest')) testWidgets('guest', (w) => run(w, 'guest', pages: ['/welcome', '/login', '/yatra/:y', '/help']), timeout: const Timeout(Duration(minutes: 3)));
   if (on('family')) testWidgets('family owner', (w) => run(w, 'family_owner', lang: 'en', pages: yatri), timeout: const Timeout(Duration(minutes: 3)));
+  if (on('book')) testWidgets('book and pay', (w) => run(w, 'yatri', lang: 'en', tabs: false, book: true), timeout: const Timeout(Duration(minutes: 3)));
   if (on('gu')) testWidgets('yatri in Gujarati', (w) => run(w, 'yatri', lang: 'gu', pages: yatri), timeout: const Timeout(Duration(minutes: 3)));
   if (on('senior')) testWidgets('senior in Hindi', (w) => run(w, 'senior_yatri', lang: 'hi', senior: true, pages: yatri), timeout: const Timeout(Duration(minutes: 3)));
   if (on('team')) {

@@ -54,6 +54,12 @@ void main() {
     expect([0, 4, 5, 9, 10, 70].map((a) => fareFor(y, cat, a)), [1, 1, 2, 2, 3, 3]);
   });
 
+  test('a yatra without coaches or stations cannot be booked yet', () {
+    expect(canBook({'categories': [], 'stations': [1]}), isFalse);
+    expect(canBook({'categories': [1], 'stations': []}), isFalse);
+    expect(canBook({'categories': [1], 'stations': [1]}), isTrue);
+  });
+
   test('scanning works without internet, once per person, and is kept to send later', () async {
     final db = AppDb(NativeDatabase.memory()), p = {'id': 'p1', 'full_name': 'Demo', 'token_hash': sha256.convert(utf8.encode(token)).toString(), 'buses': [{'stay_id': 's1', 'trip_id': 't1', 'bus': '4'}]};
     final desk = ScanDesk(db, {'passengers': [p]}, 'v1'), cp = {'id': 'c1', 'kind': 'bus', 'stay_id': 's1'};

@@ -16,6 +16,8 @@ const diets = {'regular': 'Regular', 'jain': 'Jain', 'no_onion_garlic': 'No onio
 const genders = {'male': 'Male', 'female': 'Female', 'other': 'Other'};
 
 DropdownMenuItem<String> _item(MapEntry<String, String> e) => DropdownMenuItem(value: e.key, child: Text(t(e.value), overflow: TextOverflow.ellipsis));
+/// Coaches with fares and at least one boarding station are needed to book.
+bool canBook(Map y) => (y['categories'] as List).isNotEmpty && (y['stations'] as List).isNotEmpty;
 /// Child, minor or full ticket, from the age limits of the yatra. Only a full ticket gets a berth.
 String ticketFor(Map y, int age) => age <= y['child_max_age'] ? 'child' : age <= y['minor_max_age'] ? 'minor' : 'full';
 int fareFor(Map y, Map cat, int age) => cat[{'child': 'child_paise', 'minor': 'minor_paise', 'full': 'adult_paise'}[ticketFor(y, age)]] as int;
@@ -98,7 +100,7 @@ class _BookState extends ConsumerState<BookPage> {
     if (r != null) set({'pax': i == null ? [...pax, r] : [for (final (j, p) in pax.indexed) j == i ? r : p]});
   }
 
-  Future<void> next(Json y, Json cat) async {
+  Future<void> next(Json y, Json cat, Json station) async {
     if (step == 0) return setState(() => step = 1);
     if (step == 1) {
       if (staff && ('${d['contact_name'] ?? ''}'.trim().length < 2 || '${d['phone'] ?? ''}'.trim().length < 6)) return snack(context, t('Enter the main contact and mobile number'), bad: true);
@@ -121,7 +123,7 @@ class _BookState extends ConsumerState<BookPage> {
     setState(() => busy = true);
     final wait = cat['available'] < pax.length && holdUntil == null;
     Json? r;
-    final ok = await act(context, () async => r = await ref.read(apiProvider).post('/bookings', {'yatra_id': y['id'], 'category_id': cat['id'], 'station_id': d['station'] ?? y['stations'][0]['id'], 'contact_name': d['contact_name'], 'phone': d['phone'], 'city': ?d['city'], 'source': staff ? 'office' : 'android', 'passengers': pax, 'waitlist': wait, 'accept_terms': true, 'save_family': !staff && d['save'] == true, 'idempotency_key': d['key']}) as Json);
+    final ok = await act(context, () async => r = await ref.read(apiProvider).post('/bookings', {'yatra_id': y['id'], 'category_id': cat['id'], 'station_id': station['id'], 'contact_name': d['contact_name'], 'phone': d['phone'], 'city': ?d['city'], 'source': staff ? 'office' : 'android', 'passengers': pax, 'waitlist': wait, 'accept_terms': true, 'save_family': !staff && d['save'] == true, 'idempotency_key': d['key']}) as Json);
     if (!mounted) return;
     setState(() => busy = false);
     if (!ok) return;
@@ -135,6 +137,9 @@ class _BookState extends ConsumerState<BookPage> {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme, y = ref.watch(dataProvider('/public/yatras/${widget.id}')).value?.data as Json?;
     if (y == null || !ready) return Screen(t('Book this yatra'), Data('/public/yatras/${widget.id}', (_, _) => const SizedBox.shrink()));
+    // The office may open a yatra before its coaches, fares or stations are entered.
+    if (!canBook(y)) return Screen(t('Book this yatra'), Empty(Icons.event_seat_outlined, t('Booking will start soon'), text: t('The office is still adding the coaches, fares and boarding stations.')));
+    final stations = (y['stations'] as List).cast<Json>(), station = stations.firstWhere((s) => s['id'] == d['station'], orElse: () => stations.first);
     final cats = (y['categories'] as List).cast<Json>(), cat = cats.firstWhere((c) => c['id'] == d['cat'], orElse: () => cats.first), total = pax.fold<int>(0, (s, p) => s + (fareFor(y, cat, ageOn(p['dob'], y['start_date']))));
     final fam = ref.watch(dataProvider('/my/family')).value?.data as List? ?? const [];
     final steps = [
@@ -142,7 +147,7 @@ class _BookState extends ConsumerState<BookPage> {
         Text(t('Travel category'), style: tt.titleLarge),
         for (final c in cats) BigButton(c['id'] == cat['id'] ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, '${t('${c['name']}')}  ${money(c['adult_paise'])}', () => set({'cat': c['id']}), sub: c['available'] > 0 ? '${c['available']} ${t('seats left')}' : t('Waiting list'), color: c['id'] == cat['id'] ? const Color(0xFFFBE0CB) : null),
         Text(t('Boarding station'), style: tt.titleLarge),
-        for (final s in (y['stations'] as List).cast<Json>()) BigButton((d['station'] ?? y['stations'][0]['id']) == s['id'] ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, tn(s['name']), () => set({'station': s['id']}), sub: dayTime(s['departs_at']), color: (d['station'] ?? y['stations'][0]['id']) == s['id'] ? const Color(0xFFFBE0CB) : null),
+        for (final s in stations) BigButton(station['id'] == s['id'] ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, tn(s['name']), () => set({'station': s['id']}), sub: dayTime(s['departs_at']), color: station['id'] == s['id'] ? const Color(0xFFFBE0CB) : null),
       ],
       [
         if (staff) ...[
@@ -158,7 +163,7 @@ class _BookState extends ConsumerState<BookPage> {
       ],
       [
         Panel(title: '${y['name']}', child: Column(children: [
-          Pair(t('Travel category'), t('${cat['name']}')), Pair(t('Boarding station'), '${(y['stations'] as List).firstWhere((s) => s['id'] == (d['station'] ?? y['stations'][0]['id']))['name']}'), Pair(t('Yatris'), '${pax.length}'),
+          Pair(t('Travel category'), t('${cat['name']}')), Pair(t('Boarding station'), tn(station['name'])), Pair(t('Yatris'), '${pax.length}'),
           for (final p in pax) Pair('${p['full_name']}', money(fareFor(y, cat, ageOn(p['dob'], y['start_date'])))),
           const Divider(height: 20), Pair(t('Total'), money(total), strong: true),
         ])),
@@ -176,7 +181,7 @@ class _BookState extends ConsumerState<BookPage> {
         onPopInvokedWithResult: (done, _) { if (!done) setState(() => step--); },
         child: Screen('${t('Step')} ${step + 1} ${t('of')} 3', Column(children: [Progress((step + 1) / 3), Expanded(child: Body(key: ValueKey(step), steps[step]))]), bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (pax.isNotEmpty && step > 0) Padding(padding: const EdgeInsets.only(bottom: 8), child: Pair('${pax.length} ${t('yatris')}', money(total), strong: true)),
-          FilledButton(onPressed: busy ? null : () => next(y, cat), child: Text(step < 2 ? t('Continue') : wait ? t('Join waiting list') : t('Confirm booking'))),
+          FilledButton(onPressed: busy ? null : () => next(y, cat, station), child: Text(step < 2 ? t('Continue') : wait ? t('Join waiting list') : t('Confirm booking'))),
         ])));
   }
 }

@@ -9,6 +9,9 @@ All prototype modules are built. The APK builds, and the online setup was rehear
 4. The *Pending* rows of `FEATURES.md`.
 5. After the owner approves the prototype: `docs/deployment/production-roadmap.md`.
 
+## Found by the owner on real phones
+- 30 December: the booking page turned blank when a yatra was opened without coaches and fares. Fixed in app 1.0.1: the app says booking will start soon, registration cannot be opened until coaches with fares and a boarding station exist, and the admin panel shows what is missing.
+
 ## Done
 - Server: bookings, person-wise accounts, allocations, attendance, messages, reports, imports, backup, demo control.
 - Admin panel: every module in the menu.

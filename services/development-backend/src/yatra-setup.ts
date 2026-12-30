@@ -43,6 +43,8 @@ export const setBuses = (db: Db, a: Actor, id: string, d: Row) => wrap(db, a, id
   await syncTrips(q, id); return { buses: count };
 });
 
+/** What a yatra still needs before anyone can book. */
+export async function missing(q: Q, id: string) { const r = await one(q, `select exists (select 1 from travel_categories where yatra_id=$1 and adult_paise>0 and confirmed_capacity>0) coaches, exists (select 1 from yatra_boarding_stations where yatra_id=$1) stations`, [id]); return [...(r.coaches ? [] : ['coaches with fares']), ...(r.stations ? [] : ['a boarding station'])]; }
 /** classes: [{ code: 'SL', coaches: 14, name?, adult_paise?, child_paise? }] */
 export const setTrain = (db: Db, a: Actor, id: string, d: Row) => wrap(db, a, id, 'coaches', async q => {
   if (!Array.isArray(d.classes)) throw bad('Enter the number of coaches'); if (!d.name?.trim()) throw bad('Enter the train name');

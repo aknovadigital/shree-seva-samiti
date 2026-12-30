@@ -25,6 +25,8 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   if (prefs.getString('device') == null) await prefs.setString('device', newId());
   await Notices.init();
+  // If a screen ever fails, say so instead of showing a blank page.
+  ErrorWidget.builder = (_) => Material(color: C.ivory, child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(t('This page could not be shown. Please go back and try again.'), textAlign: TextAlign.center))));
   runApp(ProviderScope(overrides: [prefsProvider.overrideWithValue(prefs)], child: const SevaApp()));
 }
 
