@@ -31,7 +31,8 @@ end $$;
 create or replace function app.recalc_booking(b uuid) returns void language plpgsql as $$
 declare rec bigint; begin
   select coalesce((select sum(amount_paise) from payments where booking_id=b and status='verified'),0)
-       - coalesce((select sum(amount_paise) from refunds where booking_id=b and status='paid'),0) into rec;
+       - coalesce((select sum(amount_paise) from refunds where booking_id=b and status='paid'),0)
+       + coalesce((select sum(amount_paise) from booking_adjustments where booking_id=b and kind in ('split','merge')),0) into rec; -- zero-sum transfers between bookings
   update bookings set
     charges_paise = coalesce((select sum(fare_paise) from booking_passengers where booking_id=b and status='active'),0)
                   + coalesce((select sum(amount_paise) from booking_adjustments where booking_id=b and kind='other'),0),
