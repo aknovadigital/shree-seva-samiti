@@ -87,8 +87,8 @@ class QuickFind extends ConsumerWidget {
     return Column(children: [
       if (cards.length > 1) Padding(padding: const EdgeInsets.only(bottom: 10), child: Align(alignment: Alignment.centerLeft, child: PersonPicker(cards))),
       Grid2([
-        BigButton(Icons.train_rounded, t('My train'), () => context.push('/train'), sub: c['coach'] == null ? t('Not given yet') : '${c['coach']}, ${t('berth')} ${c['berth']}'),
-        BigButton(Icons.directions_bus_rounded, t('My bus'), () => context.push('/bus'), sub: s?['bus_provided'] == false ? t('No bus here') : b == null ? t('Not given yet') : '${t('Bus')} ${b['number']}, ${t('seat')} ${b['seat']}'),
+        BigButton(Icons.train_rounded, t('My train'), () => context.push('/train'), sub: c['coach'] == null ? t('Not given yet') : '${c['coach']}, ${c['berth'] == null ? t('With family') : '${t('berth')} ${c['berth']}'}'),
+        BigButton(Icons.directions_bus_rounded, t('My bus'), () => context.push('/bus'), sub: s?['bus_provided'] == false ? t('No bus here') : b == null ? t('Not given yet') : '${t('Bus')} ${b['number']}, ${b['seat'] == null ? t('With family') : '${t('seat')} ${b['seat']}'}'),
         BigButton(Icons.hotel_rounded, t('My hotel'), () => context.push('/hotel'), sub: h == null ? t('Not given yet') : '${t('Room')} ${h['room']}'),
         BigButton(Icons.badge_outlined, t('My card'), () => context.push('/card'), sub: '${t('Yatri No.')} ${c['yatri_seq']}'),
       ]),
@@ -150,7 +150,7 @@ class FamilyStatus extends ConsumerWidget {
               return Panel(title: '${c['yatri_seq']}. ${c['full_name']}', trailing: a == null ? null : Status(a['status']), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(a == null ? t('Not checked in yet') : '${t('Last seen')}: ${a['name']}, ${dayTime(a['at'])}'),
                 const SizedBox(height: 6),
-                Text([if (c['coach'] != null) '${c['coach']}-${c['berth']}', if (b != null) '${t('Bus')} ${b['number']}, ${t('seat')} ${b['seat']}', if (h != null) '${t('Room')} ${h['room']}'].join('  •  '), style: const TextStyle(color: C.muted)),
+                Text([if (c['coach'] != null) '${c['coach']}${c['berth'] == null ? '' : '-${c['berth']}'}', if (b != null) '${t('Bus')} ${b['number']}, ${b['seat'] == null ? t('With family') : '${t('seat')} ${b['seat']}'}', if (h != null) '${t('Room')} ${h['room']}'].join('  •  '), style: const TextStyle(color: C.muted)),
               ]));
             }),
           Text(t('This is from volunteer card scans, not live location.'), textAlign: TextAlign.center, style: const TextStyle(color: C.muted)),

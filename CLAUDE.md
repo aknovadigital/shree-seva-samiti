@@ -1,0 +1,11 @@
+# Working notes for this repository
+- Organisation name is only *Shree Seva Samiti* / *श्री सेवा समिति* / *શ્રી સેવા સમિતિ*. No other branding anywhere.
+- Prototype. Never connect real payments, WhatsApp, SMS or emergency services. Never deploy to production before the owner approves. Demo login must stay impossible when `APP_ENV=production`.
+- Server: Node 22, Hono, PostgreSQL (built-in PGlite, or `DATABASE_URL`). Port 8787. Also serves the built admin panel. Migrations in `supabase/migrations` run by file name at start.
+- Money is integer paise. Ledger entries are never changed, only reversed. Each payment belongs to people (`passenger_money`); the view `person_accounts` gives due, paid and balance. Always call `app.recalc_booking` after money or fares change.
+- Yatri numbers run in one sequence per yatra and are never reused, also after a cancellation.
+- Ticket groups: child under 5, minor 5 to 9, full from 10 (limits per yatra). Only full tickets use a berth; the database refuses a berth for others.
+- Permissions are `module.action`; `'a.view+b.view'` means both. A person can have single features switched on or off. Hide in the screens and refuse on the server.
+- PGlite does one task at a time: never report job progress inside a transaction. `over` is a reserved word.
+- App: every visible phrase goes through `t('…')` and needs Gujarati and Hindi in `core/i18n.dart`; a test checks this. Use `package:material_ui/material_ui.dart`.
+- Run before committing: `npm test`, `npm run build:admin`, `npm run test:e2e`, `flutter analyze`, `flutter test`. Update PROGRESS.md and FEATURES.md.

@@ -101,7 +101,7 @@ class YatriCard extends StatelessWidget {
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${c['full_name']}', style: tt.titleLarge), Text('${c['age']} ${t('years')}, ${t(nice(c['gender']))}'), Text('${c['yatri_no']}', style: const TextStyle(color: C.maroon, fontWeight: FontWeight.w600))])),
                 ]),
                 const SizedBox(height: 14),
-                Row(children: [cell(t('Coach'), c['coach']), cell(t('Berth'), c['berth']), cell(t('Type'), c['berth_type'])]),
+                Row(children: [cell(t('Coach'), c['coach']), if ((c['ticket'] ?? 'full') == 'full') ...[cell(t('Berth'), c['berth']), cell(t('Type'), c['berth_type'])] else cell(t(nice(c['ticket'])), c['coach'] == null ? t('No berth') : t('With family'))]),
                 const SizedBox(height: 14),
                 QrImageView(data: '${c['token']}', size: qr, backgroundColor: Colors.white, semanticsLabel: t('Yatri card QR code')),
                 const SizedBox(height: 8),

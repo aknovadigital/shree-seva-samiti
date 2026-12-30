@@ -59,7 +59,7 @@ class FindTrain extends StatelessWidget {
             Panel(child: Text(t('Your berth has not been given yet. You will get a message.')))
           else ...[
             Panel(color: C.maroon, child: Row(children: [
-              for (final (l, v) in [('Coach', c['coach']), ('Berth', c['berth']), ('Type', c['berth_type'])]) Expanded(child: Column(children: [Text(t(l), style: const TextStyle(color: Color(0xFFF3DFC0))), FittedBox(child: Text('$v', style: tt.displaySmall!.copyWith(color: Colors.white)))])),
+              for (final (l, v) in [('Coach', c['coach']), ('Berth', c['berth'] ?? t('With family')), ('Type', c['berth_type'] ?? t(nice(c['ticket'])))]) Expanded(child: Column(children: [Text(t(l), style: const TextStyle(color: Color(0xFFF3DFC0))), FittedBox(child: Text('$v', style: tt.displaySmall!.copyWith(color: Colors.white)))])),
             ])),
             Text(t(const {'LB': 'Lower berth', 'MB': 'Middle berth', 'UB': 'Upper berth', 'SL': 'Side lower berth', 'SU': 'Side upper berth', 'SM': 'Side middle berth'}[c['berth_type']] ?? ''), textAlign: TextAlign.center, style: tt.titleMedium),
             if (i >= 0)
@@ -123,7 +123,7 @@ class _FindBusState extends State<FindBus> {
             Empty(Icons.directions_bus_outlined, t('Bus details will be shared soon'))
           else ...[
             Panel(color: C.maroon, child: Row(children: [
-              for (final (l, v) in [('Bus number', b['number']), ('Seat', b['seat'])]) Expanded(child: Column(children: [Text(t(l), style: const TextStyle(color: Color(0xFFF3DFC0))), Text('$v', style: tt.displaySmall!.copyWith(color: Colors.white, fontSize: 44))])),
+              for (final (l, v) in [('Bus number', b['number']), ('Seat', b['seat'] ?? t('With family'))]) Expanded(child: Column(children: [Text(t(l), style: const TextStyle(color: Color(0xFFF3DFC0))), Text('$v', style: tt.displaySmall!.copyWith(color: Colors.white, fontSize: 44))])),
             ])),
             Panel(child: Column(children: [
               Row(children: [Expanded(child: Text(t('Bus status'), style: const TextStyle(color: C.muted))), Status(b['tracking'])]),

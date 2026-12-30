@@ -37,12 +37,14 @@ from due left join paid on paid.passenger_id=due.id left join held on held.passe
 
 -- Money that nobody was named for is shared by what each person still owes. Money taken out comes first from people with extra.
 create or replace function app.settle_people(b uuid, k text, src uuid) returns void language plpgsql as $$
-declare diff bigint; pend bigint; part bigint; begin
+declare diff bigint; pend bigint; part bigint; places int; begin
   select (select received_paise from bookings where id=b) - coalesce(sum(m.amount_paise),0) into diff from passenger_money m join booking_passengers p on p.id=m.passenger_id where p.booking_id=b;
   if diff = 0 then return; end if;
   if diff > 0 then
     select coalesce(sum(balance_paise),0) into pend from person_accounts where booking_id=b and balance_paise > 0; part := least(diff, pend);
-    if part > 0 then insert into passenger_money(passenger_id,amount_paise,kind,source_id) select id, n, k, src from (select a.id, round(part::numeric*sum(balance_paise) over w/pend) - round(part::numeric*(sum(balance_paise) over w - balance_paise)/pend) n from person_accounts a join booking_passengers p on p.id=a.id where a.booking_id=b and balance_paise > 0 window w as (order by p.seq, a.id)) x where n <> 0; end if;
+    -- Shared in whole rupees whenever every balance is in whole rupees.
+    select case when part % 100 = 0 and bool_and(balance_paise % 100 = 0) then -2 else 0 end into places from person_accounts where booking_id=b and balance_paise > 0;
+    if part > 0 then insert into passenger_money(passenger_id,amount_paise,kind,source_id) select id, n, k, src from (select a.id, round(part::numeric*sum(balance_paise) over w/pend, places) - round(part::numeric*(sum(balance_paise) over w - balance_paise)/pend, places) n from person_accounts a join booking_passengers p on p.id=a.id where a.booking_id=b and balance_paise > 0 window w as (order by p.seq, a.id)) x where n <> 0; end if;
     if diff > part then insert into passenger_money(passenger_id,amount_paise,kind,source_id) select id, diff-part, k, src from booking_passengers where booking_id=b and status<>'replaced' order by status, seq limit 1; end if;
   else
     diff := -diff; select coalesce(sum(-balance_paise),0) into pend from person_accounts where booking_id=b and balance_paise < 0; part := least(diff, pend);

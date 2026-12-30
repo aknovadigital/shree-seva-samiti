@@ -1,0 +1,25 @@
+# Free online demo on render.com: one web service (admin panel + server for the phone app) and one PostgreSQL database.
+# Fictional data only. The free database is deleted by Render after 30 days; the free server sleeps after 15 quiet minutes.
+databases:
+  - name: shree-seva-samiti-demo-db
+    plan: free
+    region: singapore
+services:
+  - type: web
+    name: shree-seva-samiti-demo
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build:admin
+    startCommand: npm run backend
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: APP_ENV, value: demo }
+      - { key: DEMO_MODE, value: "true" }
+      - { key: DEMO_DATASET, value: small }
+      - { key: NODE_OPTIONS, value: --max-old-space-size=380 }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: DEMO_CODE, sync: false } # Render asks for this once: choose any 6 digits. Everyone who tests needs it.
+      - key: DATABASE_URL
+        fromDatabase: { name: shree-seva-samiti-demo-db, property: connectionString }

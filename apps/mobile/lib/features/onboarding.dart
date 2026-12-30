@@ -91,10 +91,13 @@ class LoginPage extends ConsumerStatefulWidget {
 class _LoginState extends ConsumerState<LoginPage> {
   final phone = TextEditingController(), otp = TextEditingController();
   bool busy = false;
+  /// Shown only when the server uses the ordinary demo code. A server on the internet has its own code.
+  String? get hint => (ref.watch(dataProvider('/health')).value?.data as Json?)?['code_hint'] as String?;
   Future<void> go({String? key}) async {
-    if (key == null && otp.text.length != 6) return snack(context, t('Enter the 6 digit code'), bad: true);
+    final code = otp.text.length == 6 ? otp.text : key == null ? '' : ref.read(dataProvider('/health')).value?.data['code_hint'] as String? ?? '';
+    if (code.length != 6) return snack(context, t('Enter the 6 digit code'), bad: true);
     setState(() => busy = true);
-    final ok = await act(context, () => ref.read(sessionProvider.notifier).signIn(key: key, phone: key == null ? phone.text : null, otp: key == null ? otp.text : '123456'));
+    final ok = await act(context, () => ref.read(sessionProvider.notifier).signIn(key: key, phone: key == null ? phone.text : null, otp: code));
     if (!mounted) return;
     setState(() => busy = false);
     if (ok) context.go('/');
@@ -130,7 +133,7 @@ class _LoginState extends ConsumerState<LoginPage> {
                       const SizedBox(height: 14),
                       TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: t('Mobile number'), hintText: '00000 10060')),
                       const SizedBox(height: 12),
-                      TextField(controller: otp, keyboardType: TextInputType.number, maxLength: 6, decoration: InputDecoration(labelText: t('6 digit code'), helperText: t('Demo code: 123456'), counterText: '')),
+                      TextField(controller: otp, keyboardType: TextInputType.number, maxLength: 6, decoration: InputDecoration(labelText: t('6 digit code'), helperText: hint == null ? null : t('Demo code: 123456'), counterText: '')),
                       const SizedBox(height: 14),
                       FilledButton(onPressed: busy ? null : go, child: Text(t('Log in'))),
                       const SizedBox(height: 26),

@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "in.shreesevasamiti.app"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -16,7 +16,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = (project.findProperty("applicationId") as String?) ?: "in.shreesevasamiti.app"
         // Plain http to a laptop on the same Wi-Fi is allowed only in demo builds (-PappEnv=demo).
         manifestPlaceholders["cleartext"] = ((project.findProperty("appEnv") as String?) == "demo").toString()

@@ -10,3 +10,4 @@ build/
 key.properties
 local.properties
 .gradle/
+release/

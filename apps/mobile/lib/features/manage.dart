@@ -44,7 +44,8 @@ class ManageHome extends ConsumerWidget {
         picker,
         if ((c['emergencies'] ?? 0) > 0 && can('emergency.view')) BigButton(Icons.sos_rounded, '${c['emergencies']} ${t('open emergencies')}', () => context.push('/emergencies'), color: C.error, ink: Colors.white),
         Grid2([
-          stat('Yatris', c['passengers']), stat('Bookings', c['bookings'], to: can('booking.view') ? '/find-bookings' : null), stat('Seats available', c['available']), stat('Waiting list', c['waiting']),
+          stat('Yatris', c['full_tickets']), stat('Minors', c['minors']), stat('Children', c['children']), stat('Everyone', c['passengers']),
+          stat('Bookings', c['bookings'], to: can('booking.view') ? '/find-bookings' : null), stat('Berths available', c['available']), stat('Waiting list', c['waiting']),
           stat('Senior citizens', c['seniors']), stat('Without a berth', ((a['eligible'] as int) - (a['train'] as int)).clamp(0, 1 << 30)),
         ]),
         if (m != null) Panel(title: t('Money'), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Pair(t('Total'), money(m['expected'])), Pair(t('Received'), money(m['collected']), color: C.success), Pair(t('To collect'), money(m['outstanding']), color: C.error), const SizedBox(height: 8), Progress((m['expected'] as int) == 0 ? 0 : (m['collected'] as int) / (m['expected'] as int))])),

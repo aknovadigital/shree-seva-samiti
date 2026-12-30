@@ -163,7 +163,7 @@ export async function seed(db: Db, size: 'small' | 'large' = 'large') {
   const ta = allocateTrain(mainPax.filter(p => p.age >= 10), berths, new Map()), tv = pub('train', slim(ta.report)); for (const [p, b] of ta.result) put('train_allocations', { id: uid(), version_id: tv, berth_id: b, passenger_id: p });
 
   // ---- vendors, hotels, buses ----
-  const vendor = (name: string, category: string, agreed: number) => put('vendors', { id: uid(), name, business_name: `${name} (Demo)`, category, phone: phone(), address: 'Demo address', bank_details: `DEMO A/C ${int(100000, 999999)}`, agreed_paise: agreed * 100, yatra_id: main.id });
+  const vendor = (name: string, category: string, agreed: number) => put('vendors', { id: uid(), name, business_name: `${name} (Demo)`, category, phone: phone(), address: 'Demo address', bank_details: `DEMO A/C ${int(100000, 999999)}`, agreed_paise: Math.round(agreed * (L ? 1 : .2) / 1000) * 100000, yatra_id: main.id });
   const hv = pub('hotel', {}), bv = pub('bus', {}), hotelRep: any = { allocated: 0, unallocated: [], unmet: [], separated: [] }, busRep: any = { allocated: 0, unallocated: [], unmet: [], separated: [] };
   const words = ['Shanti', 'Anand', 'Seva', 'Ganga', 'Tulsi', 'Mangal'], perStay = L ? [6, 5, 5, 5, 4] : [2, 1, 1, 1, 1], hotels: Row[] = [];
   main.stays.filter(s => s.overnight).forEach((s, si) => { const d = T.destinations.find(x => x.id === s.destination_id)!, roomsList: Room[] = [];
