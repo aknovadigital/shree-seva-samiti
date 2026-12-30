@@ -20,7 +20,7 @@ If the phone cannot connect, allow Node.js in Windows Firewall for *Private netw
 
 ## Put it online
 
-The website will go to Cloudflare after the owner approves the cost. The older free setup on Render is described in [docs/deployment/online-demo.md](docs/deployment/online-demo.md).
+The demo runs on the free plan of Cloudflare: [docs/deployment/cloudflare.md](docs/deployment/cloudflare.md). The older free setup on Render is described in [docs/deployment/online-demo.md](docs/deployment/online-demo.md).
 
 ## Commands
 

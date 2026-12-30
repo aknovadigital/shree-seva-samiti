@@ -3,8 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "engines": { "node": ">=22" },
-  "workspaces": ["apps/admin-web", "apps/yatri-web", "services/development-backend"],
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/admin-web",
+    "apps/yatri-web",
+    "services/development-backend"
+  ],
   "scripts": {
     "start": "npm run build:admin && npm run backend",
     "backend": "npm run start -w services/development-backend",
@@ -15,6 +21,12 @@
     "demo:reset": "npm run seed -w services/development-backend -- --reset",
     "apk": "node scripts/build-apk.mjs",
     "test": "npm test -w services/development-backend",
-    "test:e2e": "node scripts/e2e.mjs && node scripts/e2e-empty.mjs && node scripts/e2e-website.mjs"
+    "test:e2e": "node scripts/e2e.mjs && node scripts/e2e-empty.mjs && node scripts/e2e-website.mjs",
+    "build:cloudflare": "node scripts/cloudflare/build.mjs",
+    "test:cloudflare": "node scripts/e2e-cloudflare-stop.mjs"
+  },
+  "devDependencies": {
+    "@cf-wasm/photon": "^0.4.2",
+    "esbuild": "^0.28.2"
   }
 }

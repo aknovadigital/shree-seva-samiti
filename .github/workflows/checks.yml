@@ -25,6 +25,17 @@ jobs:
       - run: npm run build:admin
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - run: npm run test:e2e
+  cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:cloudflare
+      - run: npm install --no-save playwright wrangler@4 && npx playwright install --with-deps chromium
+      - run: npm run test:e2e && npm run test:cloudflare
+        env: { E2E_CLOUDFLARE: "1", WRANGLER: "${{ github.workspace }}/node_modules/.bin/wrangler" }
   app:
     runs-on: ubuntu-latest
     steps:

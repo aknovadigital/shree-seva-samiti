@@ -1,0 +1,21 @@
+{
+  // Settings for Cloudflare. No passwords belong in this file: DEMO_CODE (the login code) is entered in the Cloudflare dashboard.
+  "name": "shree-seva-samiti",
+  "main": "dist/cloudflare/code/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "no_bundle": true,
+  "find_additional_modules": true,
+  "base_dir": "dist/cloudflare/code",
+  "rules": [
+    { "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": false },
+    { "type": "Data", "globs": ["**/*.bin"], "fallthrough": false }
+  ],
+  "assets": { "directory": "dist/cloudflare/site", "binding": "ASSETS", "run_worker_first": ["/api/*", "/assets-demo/*"] },
+  "durable_objects": { "bindings": [{ "name": "SAMITI", "class_name": "Samiti" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Samiti"] }],
+  "vars": { "APP_ENV": "demo", "DEMO_MODE": "true", "DEMO_DATASET": "empty" },
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  "preview_urls": false
+}

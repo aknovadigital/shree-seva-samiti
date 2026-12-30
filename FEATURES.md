@@ -31,7 +31,7 @@
 | Waiting list, Yatri card with QR code, receipts, form PDF, help | Ready |
 | Super Admin adds photos: main photo, our work, each yatra, past yatras | Ready |
 | Remove a finished yatra after a checked backup | Pending |
-| Online on Cloudflare | Pending |
+| Cloudflare version (same server, database and photos on the free plan) | Built and tested on this computer; waiting to be connected in the dashboard |
 
 ## Phone app (stopped, kept on `main`)
 | Feature | Status |

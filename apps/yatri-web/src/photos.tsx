@@ -1,8 +1,8 @@
 // Photos the office added in the admin panel under "Website photos".
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'; import { useEffect, useRef, useState } from 'react'; import { useApi } from '@/lib/api'; import { t, tr } from '@/lib/i18n'; import { cn } from '@/ui';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'; import { useEffect, useRef, useState } from 'react'; import { BASE } from '@/lib/base'; import { useApi } from '@/lib/api'; import { t, tr } from '@/lib/i18n'; import { cn } from '@/ui';
 export type Photo = { id: string; place: string; yatra_id: string | null; title: string | null; text: string | null; version: number };
 export const usePhotos = () => useApi<Photo[]>('/public/website').data ?? [];
-export const src = (p: Photo, s: 's' | 'l') => `/api/public/website/${p.id}/${s}?v=${p.version}`;
+export const src = (p: Photo, s: 's' | 'l') => `${BASE}api/public/website/${p.id}/${s}?v=${p.version}`;
 /** The main photo. With several, they change slowly, unless the phone asks for less movement. */
 export function Hero({ list, wide }: { list: Photo[]; wide?: boolean }) {
   const [i, set] = useState(0); useEffect(() => { if (list.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const h = setInterval(() => set(x => x + 1), 7000); return () => clearInterval(h); }, [list.length]);

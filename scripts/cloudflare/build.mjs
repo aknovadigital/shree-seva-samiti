@@ -1,0 +1,27 @@
+// Builds everything Cloudflare needs into dist/cloudflare. Run: npm run build:cloudflare
+import { execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { build } from 'esbuild'; import { ENGINE, prepare } from './database.mjs';
+const here = import.meta.dirname, root = path.resolve(here, '../..'), at = (...p) => path.join(root, ...p), out = at('dist/cloudflare'), code = path.join(out, 'code'), site = path.join(out, 'site'), shim = n => path.join(here, 'shims', n + '.ts');
+fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(code, { recursive: true }); fs.mkdirSync(path.join(site, 'setup'), { recursive: true });
+if (!process.argv.includes('--no-site')) execFileSync('npm', ['run', 'build:admin'], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+fs.cpSync(at('apps/yatri-web/dist'), site, { recursive: true }); fs.cpSync(at('apps/admin-web/dist'), path.join(site, 'admin'), { recursive: true });
+const r = await prepare(root, code); fs.renameSync(path.join(code, 'empty-database.bin'), path.join(site, 'setup/empty-database.bin'));
+// Fonts, the logos used in PDF files and the migrations travel with the program.
+const files = [...fs.readdirSync(at('assets/fonts')).map(f => 'assets/fonts/' + f), 'assets/branding/logo-flat-512.png', 'assets/branding/logo-embossed-512.png'], names = files.map((f, i) => { fs.copyFileSync(at(f), path.join(code, `file-${i}.bin`)); return `file-${i}.bin`; }), sql = fs.readdirSync(at('supabase/migrations')).filter(f => f.endsWith('.sql'));
+const PARTS = `${r.parts.map(([k], i) => `import p${i} from './part-${k}.wasm';`).join('')} import { createHash } from 'node:crypto'; const known = { ${r.parts.map(([k], i) => `'${k}': p${i}`).join(', ')} };
+export const ready = b => { if (b instanceof WebAssembly.Module) return b; const u = new Uint8Array(b.buffer ?? b, b.byteOffset ?? 0, b.byteLength), k = createHash('sha256').update(u).digest('hex').slice(0, 16), m = known[k]; if (!m) throw new Error('The database needs a part that was not prepared: ' + k); return m; };
+export const start = async (b, i) => b instanceof WebAssembly.Module ? WebAssembly.instantiate(b, i) : { module: ready(b), instance: await WebAssembly.instantiate(ready(b), i) };`;
+const virtual = { 'bundled-files': `${names.map((n, i) => `import f${i} from './${n}';`).join('')} export default { ${files.map((f, i) => `'/app/${f}': f${i}`).join(', ')}, ${sql.map(f => `${JSON.stringify('/app/supabase/migrations/' + f)}: ${JSON.stringify(fs.readFileSync(at('supabase/migrations', f), 'utf8'))}`).join(', ')} };`, 'engine-settings': `export const ENGINE = ${JSON.stringify(ENGINE)};`, 'ready-parts': PARTS };
+await build({ entryPoints: [path.join(here, 'worker.ts')], outfile: path.join(code, 'worker.js'), bundle: true, minify: true, keepNames: true, format: 'esm', platform: 'node', target: 'es2023', conditions: ['workerd', 'worker'], mainFields: ['module', 'main'], logLevel: 'warning', external: ['cloudflare:*'], define: { 'import.meta.url': '"file:///app/services/development-backend/src/x.ts"', __dirname: '"/app"', __filename: '"/app/x.js"' },
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr('/');" },
+  alias: { exceljs: at('node_modules/exceljs/dist/exceljs.min.js'), sharp: shim('sharp'), pg: shim('none'), '@electric-sql/pglite/basefs': at('node_modules/@electric-sql/pglite/dist/fs/base.js') },
+  plugins: [{ name: 'cloudflare', setup(b) {
+    b.onResolve({ filter: /^(node:)?fs$/ }, () => ({ path: shim('fs') })); b.onResolve({ filter: /^@electric-sql\/pglite$/ }, () => ({ path: shim('pglite') })); b.onResolve({ filter: /^@electric-sql\/pglite-real$/ }, () => ({ path: at('node_modules/@electric-sql/pglite/dist/index.js') }));
+    b.onResolve({ filter: /^\.\/[\w-]+\.(bin|wasm)$/ }, a => a.importer.includes('node_modules') ? undefined : { path: a.path, external: true }); b.onResolve({ filter: /^(bundled-files|engine-settings|ready-parts)$/ }, a => ({ path: a.path, namespace: 'made' })); b.onLoad({ filter: /.*/, namespace: 'made' }, a => ({ contents: virtual[a.path], loader: 'js', resolveDir: here }));
+    b.onResolve({ filter: /^#binary-trie$/ }, () => ({ path: at('node_modules/unicode-properties/binaryTrie.browser.js') }));
+    b.onLoad({ filter: /pdfkit\.node\.mjs$/ }, a => ({ contents: fs.readFileSync(a.path, 'utf8').replace(/const require\$1 = .*/, '').replaceAll('require$1(', 'require('), loader: 'js', resolveDir: path.dirname(a.path) }));
+    // Programs from other packages are copied next to ours and loaded by Cloudflare itself.
+    b.onResolve({ filter: /\.wasm(\?module)?$/ }, a => { if (!a.importer.includes('node_modules')) return; const f = path.resolve(a.resolveDir, a.path.replace('?module', '')), n = 'lib-' + path.basename(f); fs.copyFileSync(f, path.join(code, n)); return { path: './' + n, external: true }; });
+    b.onLoad({ filter: /pglite[\\/]dist[\\/]chunk-.*\.js$/ }, a => { let s = fs.readFileSync(a.path, 'utf8'); if (!s.includes('WebAssembly.Module(')) return; s = s.replaceAll('new WebAssembly.Module(', '__ready(').replace(/WebAssembly\.instantiate\(/g, '__start('); return { contents: `import { ready as __ready, start as __start } from 'ready-parts';${s}`, loader: 'js' }; });
+  } }] });
+const mb = f => (fs.statSync(path.join(code, f)).size / 1e6).toFixed(1); console.log(`Cloudflare build ready: worker ${mb('worker.js')} MB, database program ${mb('pglite.wasm')} MB, ${r.parts.length} small parts, ${r.files} database files.`);
+process.exit(0);

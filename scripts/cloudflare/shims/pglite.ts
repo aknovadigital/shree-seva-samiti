@@ -1,0 +1,3 @@
+import { PGlite as Real } from '@electric-sql/pglite-real'; import wasm from './pglite.wasm'; import data from './pglite.bin'; import { PageFs } from '../store'; import { ENGINE } from 'engine-settings';
+export const live: { db?: any; fs?: PageFs } = {};
+export const PGlite = { create: async (o: any) => live.db = await Real.create({ parsers: o.parsers, relaxedDurability: false, fs: live.fs = new PageFs(), pgliteWasmModule: wasm, fsBundle: new Blob([data]), initialMemory: 512 * 65536, onStderr: (t: string) => { console.log('database:', t); return true; }, startParams: [...(Real as any).defaultStartParams, ...ENGINE] } as any) };

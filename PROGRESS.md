@@ -1,10 +1,10 @@
 # Progress
 ## Now
-Branch `website`: the yatri website is built and tested with the admin panel (registration, photos, identity documents, terms, correction, approval, payment with screenshot, Yatri card, help, photos managed by the Super Admin). It has no online address yet. The mobile app and Render are stopped and stay on `main`.
+Branch `website`: the yatri website is built and tested with the admin panel (registration, photos, identity documents, terms, correction, approval, payment with screenshot, Yatri card, help, photos managed by the Super Admin). The Cloudflare version is ready and passes every browser test in Cloudflare's own local engine, also after being stopped by force (`docs/deployment/cloudflare.md`). The owner connects it once in the dashboard; then it must be checked at its real address. The mobile app and Render are stopped and stay on `main`.
 
 ## Next
 1. Button to remove a finished yatra, only after its backup was downloaded and checked.
-2. Move everything to Cloudflare (owner approves the monthly cost first), then real login codes by SMS.
+2. Check the demo on Cloudflare at its real address, especially PDF, cards and backup, which need the most processing. Later: the samiti's own account and real login codes by SMS.
 3. Owner: write the terms of each yatra, give the sticker size, confirm minor and child prices.
 4. The *Pending* rows of `FEATURES.md`.
 5. After the owner approves the prototype: `docs/deployment/production-roadmap.md`.
