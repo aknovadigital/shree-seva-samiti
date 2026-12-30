@@ -20,6 +20,8 @@ const mask = (s?: string | null) => (s ? 'X'.repeat(Math.max(0, s.length - 4)) +
 export const setting = async (q: Q, key: string) => (await q.query('select value from organisation_settings where key=$1', [key]))[0]?.value;
 export const status = async (q: Q, a: Actor | null, id: string, to: string, note?: string) => { const b = await one(q, 'select status from bookings where id=$1 for update', [id], 'Booking'); if (b.status === to) return; await q.query('update bookings set status=$2 where id=$1', [id, to]); await q.query('insert into booking_status_history(booking_id,from_status,to_status,note,by_id) values ($1,$2,$3,$4,$5)', [id, b.status, to, note ?? null, a?.id ?? null]); };
 /** Own (or shared) booking, or staff with booking.view. */
+/** The person's own or family booking, as opposed to one seen because of a staff role. */
+export const isOwn = async (q: Q, a: Actor, id: string) => (await q.query('select 1 from booking_access where booking_id=$1 and profile_id=$2 and revoked_at is null', [id, a.id])).length > 0;
 export async function canSee(q: Q, a: Actor, id: string) { if (can(a, 'booking.view')) return; if (!(await q.query('select 1 from booking_access where booking_id=$1 and profile_id=$2 and revoked_at is null', [id, a.id])).length) throw new Fail(404, 'NOT_FOUND', 'Booking not found'); }
 
 async function addPax(q: Q, b: Row, y: Row, cat: Row, list: z.infer<typeof paxSchema>[], from: number, a: Actor) {

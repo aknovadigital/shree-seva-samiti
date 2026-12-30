@@ -109,6 +109,22 @@ class SessionNotifier extends AsyncNotifier<Session> {
     }
   }
 
+  /// The office can switch features on or off at any time. Saved copies of pages that are now closed are removed.
+  Future<void> refreshAccess() async {
+    final old = state.value?.me;
+    if (old == null) return;
+    try {
+      final api = ref.read(apiProvider), db = ref.read(dbProvider), me = await api.get('/me') as Json;
+      final was = {...(old['permissions'] as List)}, now = {...(me['permissions'] as List)};
+      if (!ref.mounted || was.length == now.length && was.containsAll(now)) return;
+      if (was.difference(now).isNotEmpty) await db.clearPrivate();
+      await db.save('/me', jsonEncode(me));
+      if (ref.mounted) state = AsyncData(Session(me: me));
+    } on ApiError {
+      // Tried again when the connection returns; the server blocks closed features meanwhile.
+    }
+  }
+
   Future<void> signIn({String? key, String? phone, required String otp}) async {
     final api = ref.read(apiProvider), r = await api.post('/demo/login', {'key': ?key, 'phone': ?phone, 'otp': otp, 'device': 'Android'}) as Json;
     api.token = r['token'] as String;
@@ -228,6 +244,10 @@ final eventsProvider = StreamProvider<(String, int)>((ref) async* {
           ref.read(onlineProvider.notifier).set(true);
           wait = 1;
           unawaited(ref.read(syncProvider.notifier).run());
+          unawaited(ref.read(sessionProvider.notifier).refreshAccess());
+          yield ('*', ++n);
+        } else if (t == 'access') {
+          await ref.read(sessionProvider.notifier).refreshAccess();
           yield ('*', ++n);
         } else if (t != 'ping') {
           yield (t, ++n);

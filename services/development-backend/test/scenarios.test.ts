@@ -3,10 +3,13 @@ import crypto from 'node:crypto';
 import jsQR from 'jsqr';
 import ExcelJS from 'exceljs';
 import QRCode from 'qrcode';
+import JSZip from 'jszip';
+import sharp from 'sharp';
 import { PNG } from 'pngjs';
 import { openDb, migrate, type Db, type Row } from '../src/db.ts';
 import { seed } from '../src/seed.ts';
 import { createApp } from '../src/app.ts';
+import { PARENT, SHARED, SKIPPED } from '../src/backup.ts';
 import { tick } from '../src/ops.ts';
 
 let db: Db, app: ReturnType<typeof createApp>, Y: string; const tok: Row = {};
@@ -123,5 +126,63 @@ describe('yatra setup and running numbers', () => {
   });
   it('will not remove coaches or destinations that already have passengers', async () => {
     const y = await yatra(); expect((await call('super_admin', 'PUT', `/yatras/${y.id}/train`, { name: 'Train', classes: [{ code: 'SL', coaches: 1 }] })).status).toBe(409); expect((await call('super_admin', 'PUT', `/yatras/${y.id}/stops`, { stops: y.stops.slice(1) })).status).toBe(409);
+  });
+});
+
+describe('feature switches for one login', () => {
+  const who = async (key: string) => (await db.query('select id from profiles where demo_key=$1', [key]))[0].id as string;
+  const put = async (key: string, change: (s: Set<string>) => void) => { const id = await who(key), s = new Set<string>((await ok('super_admin', 'GET', `/staff/${id}/access`)).allowed); change(s); return ok('super_admin', 'PUT', `/staff/${id}/access`, { allowed: [...s] }); };
+  const reset = async (key: string) => { const id = await who(key); await ok('super_admin', 'PUT', `/staff/${id}/access`, { allowed: (await ok('super_admin', 'GET', `/staff/${id}/access`)).role }); };
+  it('hides every kind of accounting from one login, everywhere', async () => {
+    const b = await ok('booking_staff', 'POST', '/bookings', await newBooking(1)), pay = await ok('booking_staff', 'POST', '/payments', { booking_id: b.id, amount_paise: 123400, method: 'cash' });
+    await put('yatra_manager', s => { for (const k of [...s]) if (/^(payment|refund|expense|vendor)\./.test(k)) s.delete(k); }); const as = (m: string, u: string, d?: any) => call('yatra_manager', m, u, d);
+    for (const l of ['payments', 'outstanding', 'daily_cash', 'staff_collection', 'refunds', 'expenses', 'vendors', 'vendor_payments', 'income_expenditure', 'journal']) { expect((await as('GET', `/list/${l}?yatra=${Y}`)).status, l).toBe(403); expect((await as('POST', `/export/${l}`, { format: 'xlsx', yatra: Y })).status, l).toBe(403); }
+    const money = /"[a-z_]*_paise"|payment_status/; for (const u of [`/list/bookings?yatra=${Y}&size=5`, `/list/cancelled?yatra=${Y}`, `/list/completion`, `/bookings/${b.id}`]) { const r = await as('GET', u); expect(r.status, u).toBe(200); expect(JSON.stringify(r.body), u).not.toMatch(money); }
+    const dash = (await as('GET', `/dashboard?yatra=${Y}`)).body; expect(dash.money).toBeNull(); expect([dash.payments, dash.methods, dash.expenses]).toEqual([[], [], []]);
+    expect((await as('GET', `/list/bookings?yatra=${Y}&f.payment_status=unpaid`)).status).toBe(403); expect((await as('GET', `/list/bookings?yatra=${Y}&sort=balance_paise:desc`)).body.rows[0].ref).toBe((await as('GET', `/list/bookings?yatra=${Y}`)).body.rows[0].ref);
+    expect((await as('GET', `/payments/${pay.id}/receipt`)).status).toBe(403); expect((await as('POST', '/payments', { booking_id: b.id, amount_paise: 100, method: 'cash' })).status).toBe(403); expect((await as('POST', '/pay/order', { booking_id: b.id, amount_paise: 100 })).status).toBe(403);
+    expect(JSON.stringify((await as('GET', `/control-room?yatra=${Y}`)).body.activity)).not.toContain('payment'); expect((await as('GET', '/me')).body.permissions.some((p: string) => p.startsWith('payment.'))).toBe(false);
+    await reset('yatra_manager'); expect((await as('GET', `/list/payments?yatra=${Y}`)).status).toBe(200);
+  });
+  it('lets one login see everything but download nothing', async () => {
+    const made = await ok('accountant', 'POST', '/export/payments', { format: 'xlsx', yatra: Y }); await job('accountant', made.id); await put('accountant', s => { for (const k of [...s]) if (k.endsWith('.export') || k.endsWith('.print')) s.delete(k); });
+    expect((await call('accountant', 'GET', `/list/payments?yatra=${Y}`)).status).toBe(200); for (const l of ['payments', 'expenses', 'bookings', 'completion']) expect((await call('accountant', 'POST', `/export/${l}`, { format: 'pdf', yatra: Y })).status, l).toBe(403);
+    expect((await call('accountant', 'GET', `/jobs/${made.id}/file`)).status).toBe(403); expect(Object.values<Row>((await ok('accountant', 'GET', '/meta'))).some(m => m.download)).toBe(false); await reset('accountant'); expect((await call('accountant', 'GET', `/jobs/${made.id}/file`)).status).toBe(200);
+  });
+  it('only the master admin can use the switches, and cannot be locked out', async () => {
+    const s = await who('super_admin'), a = await who('accountant'); expect((await call('org_admin', 'PUT', `/staff/${a}/access`, { allowed: [] })).status).toBe(403); expect((await call('super_admin', 'PUT', `/staff/${s}/access`, { allowed: [] })).status).toBe(400); expect((await call('org_admin', 'PUT', `/staff/${s}/roles`, { roles: [] })).status).toBe(403); expect((await call('org_admin', 'PATCH', `/item/staff/${s}`, { phone: '00000 99999' })).status).toBe(403);
+    expect((await call('super_admin', 'PUT', `/staff/${await who('yatri')}/access`, { allowed: ['payment.view'] })).status).toBe(400);
+    await put('booking_staff', x => x.delete('booking.view')); expect((await call('booking_staff', 'POST', '/bookings', await (async () => ({ ...(await newBooking(1).catch(() => ({}))) }))())).status).not.toBe(200); expect((await db.query(`select app.has_perm($1,'booking.create') h`, [await who('booking_staff')]))[0].h).toBe(false); await reset('booking_staff');
+  });
+});
+
+describe('bus stickers and photos', () => {
+  it('exports one square sticker per yatri in a zip', async () => {
+    const [t] = await db.query(`select t.id, t.stay_id from bus_trips t join bus_allocations a on a.trip_id=t.id join allocation_versions v on v.id=a.version_id and v.status='published' where v.yatra_id=$1 group by 1,2 having count(*)>3 limit 1`, [Y]), want = await db.query(`select p.yatri_seq, p.full_name, a.seat_no from bus_allocations a join allocation_versions v on v.id=a.version_id and v.status='published' join booking_passengers p on p.id=a.passenger_id where a.trip_id=$1 and p.status='active'`, [t.id]);
+    const j = await ok('bus_coordinator', 'POST', '/bus-stickers', { stay_id: t.stay_id, trip_id: t.id, size_mm: 40 }); expect(j.stickers).toBe(want.length); const zip = await JSZip.loadAsync(await job('bus_coordinator', j.id)), names = Object.keys(zip.files).filter(n => /\/Seat /.test(n)); expect(names).toHaveLength(want.length);
+    for (const w of want) expect(names.some(n => n.includes(`Seat ${String(w.seat_no).padStart(2, '0')} - No ${w.yatri_seq} - ${w.full_name}.pdf`))).toBe(true); const pdf = (await zip.file(names[0])!.async('nodebuffer')).toString('latin1'), box = pdf.match(/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/)!; expect(Number(box[1])).toBeCloseTo(40 * 72 / 25.4, 1); expect(box[1]).toBe(box[2]);
+    expect((await call('hotel_coordinator', 'POST', '/bus-stickers', { stay_id: t.stay_id, size_mm: 40 })).status).toBe(403); expect((await call('bus_coordinator', 'POST', '/bus-stickers', { stay_id: t.stay_id, size_mm: 1 })).status).toBe(400);
+  });
+  it('stores a photo as the yatri number and keeps it private', async () => {
+    const c = (await ok('yatri', 'GET', '/my/cards'))[0], pic = await sharp({ create: { width: 1600, height: 2000, channels: 3, background: '#c84' } }).withExif({ IFD0: { Copyright: 'secret-place' } }).png().toBuffer(); const send = (who: string, b: Buffer, id = c.id) => { const f = new FormData(); f.set('file', new File([new Uint8Array(b)], 'IMG_2231.png', { type: 'image/png' })); return call(who, 'POST', `/passengers/${id}/photo`, f); };
+    expect((await send('yatri', pic)).body.file).toBe(`${c.yatri_seq}.jpg`); const got = await ok('yatri', 'GET', `/passengers/${c.id}/photo`), m = await sharp(got).metadata(); expect([m.format, m.height, m.exif]).toEqual(['jpeg', 1125, undefined]);
+    expect((await call('senior_yatri', 'GET', `/passengers/${c.id}/photo`)).status).toBe(403); expect((await send('senior_yatri', pic)).status).toBe(403); expect((await send('yatri', Buffer.from('not a photo'))).status).toBe(400); expect((await ok('yatri', 'GET', '/my/cards'))[0].photo_at).toBeTruthy(); expect((await ok('yatri', 'GET', `/passengers/${c.id}/card.pdf`)).subarray(0, 5).toString()).toBe('%PDF-');
+    const j = await ok('super_admin', 'POST', '/photos/export', { yatra: c.yatra_id }), z = await JSZip.loadAsync(await job('super_admin', j.id)); expect(Object.keys(z.files)).toContain(`${c.yatri_seq}.jpg`); await ok('yatri', 'DELETE', `/passengers/${c.id}/photo`); expect((await call('yatri', 'GET', `/passengers/${c.id}/photo`)).status).toBe(404);
+  });
+});
+
+describe('yatra backup', () => {
+  it('leaves no table out', async () => {
+    const own = (await db.query(`select table_name t from information_schema.columns where table_schema='public' and column_name='yatra_id'`)).map(r => r.t), all = (await db.query(`select tablename t from pg_tables where schemaname='public'`)).map(r => r.t).filter(t => t !== 'yatras' && t !== 'audit_logs'); expect(all.filter(t => !own.includes(t) && !(t in PARENT) && !SHARED.includes(t) && !SKIPPED.includes(t))).toEqual([]);
+  });
+  it('contains every yatri, payment and seat, and only of that yatra', async () => {
+    const c = (await ok('yatri', 'GET', '/my/cards'))[0], f = new FormData(); f.set('file', new File([new Uint8Array(await sharp({ create: { width: 400, height: 500, channels: 3, background: '#555' } }).jpeg().toBuffer())], 'a.jpg')); await ok('yatri', 'POST', `/passengers/${c.id}/photo`, f);
+    const j = await ok('super_admin', 'POST', `/yatras/${Y}/backup`, {}), z = await JSZip.loadAsync(await job('super_admin', j.id)), read = async (t: string) => JSON.parse(await z.file(`data/${t}.json`)!.async('string')) as Row[];
+    for (const t of ['booking_passengers', 'bookings', 'payments', 'refunds', 'expenses']) { const [n] = await db.query(`select count(*)::int n from ${t} where yatra_id=$1`, [Y]), rows = await read(t); expect(rows, t).toHaveLength(n.n); expect(rows.every(r => r.yatra_id === Y), t).toBe(true); } expect((await read('bus_allocations')).length).toBeGreaterThan(100); expect((await read('profiles')).length).toBeGreaterThan(0);
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await z.file(/backup\.xlsx$/)[0].async('arraybuffer') as any); const s = wb.getWorksheet('Yatris')!; expect(s.rowCount - 1).toBe((await read('booking_passengers')).length); expect(s.getRow(2).getCell(1).value).toBe(1); expect(wb.getWorksheet('Payments')!.rowCount).toBeGreaterThan(50); if (c.yatra_id === Y) expect(z.file(`photos/${c.yatri_seq}.jpg`)).toBeTruthy(); await ok('yatri', 'DELETE', `/passengers/${c.id}/photo`);
+  });
+  it('is only for logins with the backup switch and all it contains', async () => {
+    for (const w of ['org_admin', 'yatra_manager', 'accountant', 'yatri']) expect((await call(w, 'POST', `/yatras/${Y}/backup`, {})).status, w).toBe(403); const id = (await db.query(`select id from profiles where demo_key='yatra_manager'`))[0].id, d = await ok('super_admin', 'GET', `/staff/${id}/access`);
+    await ok('super_admin', 'PUT', `/staff/${id}/access`, { allowed: [...d.role, 'yatra.backup'].filter(k => k !== 'payment.view') }); expect((await call('yatra_manager', 'POST', `/yatras/${Y}/backup`, {})).status).toBe(403); await ok('super_admin', 'PUT', `/staff/${id}/access`, { allowed: [...d.role, 'yatra.backup', 'vendor.sensitive'] }); const j = await ok('yatra_manager', 'POST', `/yatras/${Y}/backup`, {}); await job('yatra_manager', j.id); await ok('super_admin', 'PUT', `/staff/${id}/access`, { allowed: d.role }); expect((await call('yatra_manager', 'GET', `/jobs/${j.id}/file`)).status).toBe(403);
   });
 });

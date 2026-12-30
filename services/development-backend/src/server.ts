@@ -6,9 +6,11 @@ import { seed } from './seed.ts';
 import { createApp } from './app.ts';
 import { tick } from './ops.ts';
 
+import { syncPermissions } from './access.ts';
 const db = await defaultDb(); await migrate(db);
 if (config.demo && !(await db.query('select 1 from yatras limit 1')).length) { console.log('First run: creating demonstration data...'); await seed(db, config.dataset); }
 await db.query(`update background_jobs set status='failed', error='Server restarted' where status in ('queued','running')`);
+await syncPermissions(db);
 const app = createApp(db); let busy = false;
 setInterval(async () => { if (busy) return; busy = true; try { await tick(db); } catch (e) { console.error('Background task failed:', e); } finally { busy = false; } }, 2500).unref();
 const server = serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, () => {

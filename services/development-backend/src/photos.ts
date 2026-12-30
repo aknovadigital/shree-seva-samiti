@@ -1,0 +1,17 @@
+import sharp from 'sharp'; import JSZip from 'jszip'; import fs from 'node:fs'; import path from 'node:path'; import { config } from './config.ts'; import type { Db, Q, Row } from './db.ts'; import { audit, bad, emit, missing, need, one, type Actor } from './core.ts'; import { isOwn } from './bookings.ts';
+// One photo per yatri, always stored as <yatri number>.jpg inside a folder of that yatra.
+export const ROOT_DIR = path.join(config.dataDir, 'private', 'photos');
+export const photoPath = (p: Row) => path.join(ROOT_DIR, p.yatra_id, `${p.yatri_seq}.jpg`);
+const find = (q: Q, id: string) => one(q, 'select id, yatra_id, booking_id, yatri_seq, full_name, status, photo_at from booking_passengers where id=$1', [id], 'Yatri');
+const allow = async (q: Q, a: Actor, p: Row, perm: string) => { if (!await isOwn(q, a, p.booking_id)) need(a, perm); };
+export async function savePhoto(db: Db, a: Actor, id: string, buf: Buffer) {
+  const p = await find(db, id); await allow(db, a, p, 'passenger.edit'); if (p.status !== 'active') throw bad('This yatri is not on the yatra any more');
+  // Turned upright and made smaller. Saving it again also removes hidden details such as where it was taken.
+  let out: Buffer; try { const img = sharp(buf, { limitInputPixels: 80e6 }), m = await img.metadata(); if (!['jpeg', 'png', 'webp', 'heif'].includes(m.format ?? '')) throw 0; if (Math.min(m.width ?? 0, m.height ?? 0) < 200) throw bad('This photo is too small. Please choose a clearer one.'); out = await img.rotate().resize(900, 1200, { fit: 'inside', withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 85 }).toBuffer(); } catch (e) { if (e instanceof Error && 'status' in e) throw e; throw bad('This file is not a photo we can read. Use a JPG or PNG picture.'); }
+  const at = photoPath(p), tmp = `${at}.${process.pid}.${Date.now()}.tmp`; fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(tmp, out); fs.renameSync(tmp, at);
+  const r = await one(db, 'update booking_passengers set photo_at=now() where id=$1 returning photo_at', [id]); await audit(db, a, 'passenger.photo', 'passenger', id, { file: `${p.yatri_seq}.jpg` }); emit('cards', 'bookings'); return { file: `${p.yatri_seq}.jpg`, photo_at: r.photo_at };
+}
+export async function readPhoto(db: Db, a: Actor, id: string) { const p = await find(db, id); await allow(db, a, p, 'passenger.view'); if (!p.photo_at || !fs.existsSync(photoPath(p))) throw missing('Photo'); return fs.readFileSync(photoPath(p)); }
+export async function removePhoto(db: Db, a: Actor, id: string) { const p = await find(db, id); await allow(db, a, p, 'passenger.edit'); await db.query('update booking_passengers set photo_at=null where id=$1', [id]); fs.rmSync(photoPath(p), { force: true }); await audit(db, a, 'passenger.photo_removed', 'passenger', id); emit('cards', 'bookings'); return { ok: true }; }
+export const photoRows = (q: Q, yatra: string) => q.query(`select yatra_id, yatri_seq from booking_passengers where yatra_id=$1 and status='active' and photo_at is not null order by yatri_seq`, [yatra]);
+export async function photosZip(rows: Row[], progress: (n: number) => Promise<void>) { const z = new JSZip(); for (const [i, r] of rows.entries()) { if (fs.existsSync(photoPath(r))) z.file(`${r.yatri_seq}.jpg`, fs.readFileSync(photoPath(r))); if (i % 25 === 24) await progress(i + 1); } return z.generateAsync({ type: 'nodebuffer' }); }
