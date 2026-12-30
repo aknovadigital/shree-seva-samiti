@@ -67,6 +67,26 @@ void main() {
     await db.close();
   });
 
+  test('a late refusal of an older request does not end a new login', () async {
+    HttpOverrides.global = null;
+    final sv = await HttpServer.bind('127.0.0.1', 0);
+    sv.listen((r) async {
+      if (r.uri.path.endsWith('/slow')) await Future<void>.delayed(const Duration(milliseconds: 150));
+      r.response.statusCode = 401;
+      await r.response.close();
+    });
+    var out = 0;
+    final api = Api(server: 'http://127.0.0.1:${sv.port}', onSignedOut: () => out++);
+    final slow = expectLater(api.get('/slow'), throwsA(isA<ApiError>()));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    api.token = 'new';
+    await slow;
+    expect(out, 0);
+    await expectLater(api.get('/now'), throwsA(isA<ApiError>()));
+    expect(out, 1);
+    await sv.close(force: true);
+  });
+
   Future<void> show(WidgetTester w, Widget child, {double scale = 1}) async {
     w.view.physicalSize = const Size(360 * 3, 780 * 3);
     w.view.devicePixelRatio = 3;

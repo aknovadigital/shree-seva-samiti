@@ -47,7 +47,7 @@ class CheckpointPicker extends ConsumerWidget {
   const CheckpointPicker(this.pack, {super.key});
   final Json pack;
   @override
-  Widget build(BuildContext context, WidgetRef ref) => DropdownButtonFormField<String>(key: ValueKey(_checkpoint(ref, pack)?['id']), isExpanded: true, initialValue: _checkpoint(ref, pack)?['id'], decoration: InputDecoration(labelText: t('Attendance for')), items: [for (final c in _list(pack['checkpoints'])) DropdownMenuItem(value: c['id'], child: Text('${t('Day')} ${c['day_no']}: ${c['name']}', overflow: TextOverflow.ellipsis))], onChanged: (v) => ref.read(checkpointProvider.notifier).pick(v!));
+  Widget build(BuildContext context, WidgetRef ref) => DropdownButtonFormField<String>(key: ValueKey(_checkpoint(ref, pack)?['id']), isExpanded: true, initialValue: _checkpoint(ref, pack)?['id'], decoration: InputDecoration(labelText: t('Attendance for')), items: [for (final c in _list(pack['checkpoints'])) DropdownMenuItem(value: c['id'], child: Text('${t('Day')} ${c['day_no']}: ${tn(c['name'])}', overflow: TextOverflow.ellipsis))], onChanged: (v) => ref.read(checkpointProvider.notifier).pick(v!));
 }
 
 class SyncBar extends ConsumerWidget {
@@ -87,7 +87,7 @@ class DutyTab extends ConsumerWidget {
           if (cp != null) Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [CheckpointPicker(p), const SizedBox(height: 14), Text('$have ${t('of')} ${exp.length} ${t('present')}', style: tt.headlineSmall), const SizedBox(height: 8), Progress(exp.isEmpty ? 0 : have / exp.length, color: C.success)])),
           Text(t('My duties'), style: tt.titleLarge),
           if (duties.isEmpty) Empty(Icons.volunteer_activism_outlined, t('No duty given yet')),
-          for (final x in duties) Panel(title: x['coach'] != null ? '${t('Coach')} ${x['coach']}' : x['bus'] != null ? '${t('Bus')} ${x['bus']}, ${x['destination'] ?? ''}' : '${x['hotel'] ?? t(nice(x['duty']))}', trailing: Status(x['status']), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final x in duties) Panel(title: x['coach'] != null ? '${t('Coach')} ${x['coach']}' : x['bus'] != null ? '${t('Bus')} ${x['bus']}, ${tn(x['destination'])}' : '${x['hotel'] ?? t(nice(x['duty']))}', trailing: Status(x['status']), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${t('Day')} ${x['from_day']}${x['to_day'] != x['from_day'] ? ' - ${x['to_day']}' : ''}${x['registration'] == null ? '' : '  •  ${x['registration']}'}${x['parking'] == null ? '' : '  •  ${x['parking']}'}'),
             if (x['status'] == 'assigned') Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () async { if (await confirm(context, t('Is this duty finished?'), t('You cannot undo this yourself.'), t('Finish duty')) && context.mounted) await act(context, () async { await ref.read(apiProvider).post('/duties/${x['id']}/complete'); await ref.read(dataProvider(packPath).notifier).refresh(); }, done: t('Saved')); }, child: Text(t('Finish duty')))),
           ])),

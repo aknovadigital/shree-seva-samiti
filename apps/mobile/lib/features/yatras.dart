@@ -46,7 +46,7 @@ class YatraCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text('${day(y['start_date'])} - ${day(y['end_date'])}', style: const TextStyle(color: C.muted)),
               const SizedBox(height: 4),
-              Text((y['stops'] as List? ?? []).join(', '), maxLines: 2, overflow: TextOverflow.ellipsis),
+              Text((y['stops'] as List? ?? []).map(tn).join(', '), maxLines: 2, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 12),
               Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Status(y['status']),
@@ -85,7 +85,7 @@ class YatraPage extends ConsumerWidget {
           if ((d['activities'] as List).isEmpty) Text(t('Timetable will be shared soon')),
         ]),
       ])),
-      Panel(title: t('Boarding stations'), child: Column(children: [for (final s in (y['stations'] as List).cast<Json>()) Pair('${s['name']}', dayTime(s['departs_at']))])),
+      Panel(title: t('Boarding stations'), child: Column(children: [for (final s in (y['stations'] as List).cast<Json>()) Pair(tn(s['name']), dayTime(s['departs_at']))])),
       Panel(title: t('Included'), child: _Bullets(y['included'], Icons.check_circle_outline_rounded, C.success)),
       Panel(title: t('Not included'), child: _Bullets(y['excluded'], Icons.remove_circle_outline_rounded, C.muted)),
       Panel(title: t('If you cancel'), child: Column(children: [for (final r in (y['cancellation_rules'] as List).cast<Json>()) Pair('${r['days_before']} ${t('days or more before departure')}', '${r['percent']}% ${t('charge')}')])),

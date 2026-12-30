@@ -6,6 +6,9 @@ String t(String s) {
   return x == null ? s : currentLang == 'gu' ? x.$1 : x.$2;
 }
 
+/// Names from the server such as "Jagannath Puri: bus boarding". Names nobody has translated stay as typed.
+String tn(Object? s) => '${s ?? ''}'.split(': ').map(t).join(': ');
+
 /// Text that is stored in three languages on the server.
 String tr(Map m, String k) => '${(currentLang == 'en' ? null : m['${k}_$currentLang']) ?? m[k] ?? ''}';
 
@@ -532,4 +535,31 @@ const phrases = <String, (String, String)>{
   'This login cannot do this': ('આ લૉગ ઇનથી આ થઈ શકશે નહીં', 'इस लॉग इन से यह नहीं हो सकता'),
   'Registration is not open for this yatra': ('આ યાત્રાની નોંધણી ખુલ્લી નથી', 'इस यात्रा का पंजीकरण खुला नहीं है'),
   'Please accept the terms.': ('કૃપા કરીને નિયમો સ્વીકારો.', 'कृपया नियम स्वीकार करें।'),
+  'Sleeper': ('સ્લીપર', 'स्लीपर'),
+  '3 Tier AC': ('3 ટિયર એસી', '3 टियर एसी'),
+  '2 Tier AC': ('2 ટિયર એસી', '2 टियर एसी'),
+  'Surat': ('સુરત', 'सूरत'),
+  'Bharuch': ('ભરૂચ', 'भरूच'),
+  'Vadodara': ('વડોદરા', 'वडोदरा'),
+  'Jagannath Puri': ('જગન્નાથ પુરી', 'जगन्नाथ पुरी'),
+  'Ganga Sagar, Kolkata': ('ગંગા સાગર, કોલકાતા', 'गंगा सागर, कोलकाता'),
+  'Baba Baidyanath': ('બાબા વૈદ્યનાથ', 'बाबा बैद्यनाथ'),
+  'Kashi Vishwanath, Varanasi': ('કાશી વિશ્વનાથ, વારાણસી', 'काशी विश्वनाथ, वाराणसी'),
+  'Ayodhya': ('અયોધ્યા', 'अयोध्या'),
+  'Chhapiya': ('છપૈયા', 'छपिया'),
+  'Mata Vaishno Devi': ('માતા વૈષ્ણો દેવી', 'माता वैष्णो देवी'),
+  'Tirupati Balaji': ('તિરુપતિ બાલાજી', 'तिरुपति बालाजी'),
+  'Rameshwaram': ('રામેશ્વરમ', 'रामेश्वरम'),
+  'Mallikarjun Jyotirlinga': ('મલ્લિકાર્જુન જ્યોતિર્લિંગ', 'मल्लिकार्जुन ज्योतिर्लिंग'),
+  'Kanyakumari': ('કન્યાકુમારી', 'कन्याकुमारी'),
+  'Mathura and Vrindavan': ('મથુરા અને વૃંદાવન', 'मथुरा और वृंदावन'),
+  'Khatu Shyam': ('ખાટુ શ્યામ', 'खाटू श्याम'),
+  'bus boarding': ('બસમાં ચઢવું', 'बस में चढ़ना'),
+  'hotel check-in': ('હોટેલ ચેક-ઇન', 'होटल चेक-इन'),
+  'darshan return': ('દર્શન પછી પરત', 'दर्शन के बाद वापसी'),
+  'Approaching': ('નજીક આવે છે', 'पास आ रही है'),
+  'Published': ('પ્રકાશિત', 'प्रकाशित'),
+  'Standard': ('સ્ટાન્ડર્ડ', 'स्टैंडर्ड'),
+  'Family': ('ફેમિલી', 'फ़ैमिली'),
+  'Station east gate': ('સ્ટેશનનો પૂર્વ દરવાજો', 'स्टेशन का पूर्वी द्वार'),
 };

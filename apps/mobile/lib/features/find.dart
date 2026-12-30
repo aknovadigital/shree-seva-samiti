@@ -51,7 +51,7 @@ class FindTrain extends StatelessWidget {
             Text('${c['train_name'] ?? t('Train details will be shared soon')}', style: tt.titleLarge),
             if (c['train_number'] != null) Text('${t('Train number')} ${c['train_number']}', style: const TextStyle(color: C.muted)),
             const SizedBox(height: 10),
-            Pair(t('Boarding station'), '${c['station']}'),
+            Pair(t('Boarding station'), tn(c['station'])),
             Pair(t('Departure'), time == null ? null : '${day(c['departs_at'])}, ${clock('${time.hour}:${time.minute}')}'),
             Pair(t('Platform'), c['platform'] == null ? t('To be announced') : '${c['platform']}'),
           ])),
@@ -127,7 +127,7 @@ class _FindBusState extends State<FindBus> {
             ])),
             Panel(child: Column(children: [
               Row(children: [Expanded(child: Text(t('Bus status'), style: const TextStyle(color: C.muted))), Status(b['tracking'])]),
-              Pair(t('Vehicle number'), '${b['registration']}'), Pair(t('Pickup'), '${b['pickup'] ?? ''}'), Pair(t('Parking'), '${b['parking'] ?? ''}'), Pair(t('Departure'), dayTime(b['departs_at'])),
+              Pair(t('Vehicle number'), '${b['registration']}'), Pair(t('Pickup'), tn(b['pickup'])), Pair(t('Parking'), '${b['parking'] ?? ''}'), Pair(t('Departure'), dayTime(b['departs_at'])),
             ])),
             if (live?['today']?['stay_id'] == s['stay_id'] && live?['active'] == true) _BusMap(b['trip_id'], live!['today'] as Json),
             VolunteerTile(b['volunteer'] as Json?),
@@ -216,7 +216,7 @@ class _FindHotelState extends State<FindHotel> {
               Text('${h['name']}', style: tt.titleLarge),
               Text('${h['address'] ?? ''}'),
               const SizedBox(height: 8),
-              Pair(t('Room type'), '${h['room_type']}${h['ac'] == true ? ', AC' : ''}'), Pair(t('Lift'), t(h['has_lift'] == true ? 'Yes' : 'No')), Pair(t('Check-in'), dayTime(h['check_in'])), Pair(t('Check-out'), dayTime(h['check_out'])),
+              Pair(t('Room type'), '${tn(h['room_type'])}${h['ac'] == true ? ', AC' : ''}'), Pair(t('Lift'), t(h['has_lift'] == true ? 'Yes' : 'No')), Pair(t('Check-in'), dayTime(h['check_in'])), Pair(t('Check-out'), dayTime(h['check_out'])),
               if (h['instructions'] != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${h['instructions']}')),
             ])),
             Grid2([

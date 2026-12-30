@@ -39,7 +39,8 @@ class Api {
       final r = e.response;
       if (r == null) throw ApiError('No connection to the server');
       final d = r.data is Map ? r.data as Map : const {};
-      if (r.statusCode == 401 && token != null) onSignedOut?.call();
+      // A late answer to a request made before this login must not end it.
+      if (r.statusCode == 401 && token != null && e.requestOptions.headers['authorization'] == 'Bearer $token') onSignedOut?.call();
       throw ApiError(d['message']?.toString() ?? 'Something went wrong', status: r.statusCode ?? 500, code: d['error']?.toString() ?? '');
     }
   }
