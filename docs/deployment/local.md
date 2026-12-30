@@ -10,4 +10,4 @@ Follow the README first. If something does not work:
 | The address changed | Wi-Fi routers can give a new address after a restart. Read the new one in the black window |
 | Emulator instead of a phone | Use `http://10.0.2.2:8787` |
 
-Data is kept in the folder `.data`. **RESET DEMO DATA.bat** brings back the original demo data.
+Data is kept in the folder `.data`. **RESET DEMO DATA.bat** brings back the first data, which is an empty database unless you chose a sample set.

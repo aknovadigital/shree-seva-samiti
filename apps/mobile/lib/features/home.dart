@@ -42,7 +42,8 @@ class _GuestHome extends StatelessWidget {
   Widget build(BuildContext context) => Data('/public/yatras', (_, d) => Body([
         Panel(padding: EdgeInsets.zero, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const Scene('ayodhya', height: 150), Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(t('Travel together in seva and devotion'), style: Theme.of(context).textTheme.headlineSmall), const SizedBox(height: 6), Text(t('Log in to book, see your Yatri card and get live updates.')), const SizedBox(height: 14), FilledButton(onPressed: () => context.push('/login'), child: Text(t('Log in')))]))])),
         Text(t('Upcoming yatras'), style: Theme.of(context).textTheme.titleLarge),
-        for (final y in (d as List).cast<Json>().where((y) => y['status'] != 'completed')) YatraCard(y),
+        if ((d as List).isEmpty) Empty(Icons.temple_hindu_outlined, t('No yatra found')),
+        for (final y in d.cast<Json>().where((y) => y['status'] != 'completed')) YatraCard(y),
       ]));
 }
 

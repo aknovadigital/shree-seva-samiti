@@ -8,7 +8,7 @@ import { tick } from './ops.ts';
 
 import { restoreFiles } from './files.ts'; import { syncPermissions } from './access.ts';
 const db = await defaultDb(); await migrate(db);
-if (config.demo && !(await db.query('select 1 from yatras limit 1')).length) { console.log('First run: creating demonstration data...'); await seed(db, config.dataset); }
+if (config.demo && !(await db.query('select 1 from profiles limit 1')).length) { console.log('First run: preparing the database...'); await seed(db, config.dataset); }
 await db.query(`update background_jobs set status='failed', error='Server restarted' where status in ('queued','running')`);
 await syncPermissions(db); const back = await restoreFiles(db); if (back) console.log(`Put back ${back} photos and documents.`);
 const app = createApp(db); let busy = false;

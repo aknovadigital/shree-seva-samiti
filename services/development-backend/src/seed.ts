@@ -14,7 +14,7 @@ const LAST = 'Patel Shah Desai Mehta Joshi Trivedi Pandya Modi Solanki Parmar Ch
 const ist = (d: string, t: string) => `${d}T${t}:00+05:30`;
 export const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
-export async function seed(db: Db, size: 'small' | 'large' = 'large') {
+export async function seed(db: Db, size: 'small' | 'large' | 'empty' = 'large') {
   const r = rng(20270428);
   const uid = () => { const h = Array.from({ length: 32 }, () => Math.floor(r() * 16).toString(16)); h[12] = '4'; h[16] = '89ab'[Math.floor(r() * 4)]; const s = h.join(''); return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`; };
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)], int = (a: number, b: number) => a + Math.floor(r() * (b - a + 1));
@@ -216,13 +216,20 @@ export async function seed(db: Db, size: 'small' | 'large' = 'large') {
   for (const [key, value] of Object.entries(counters)) put('counters', { key, value });
   put('simulation_state', { id: 1, yatra_id: main.id, phase: 'registration_open', day_no: 0, sim_time: '09:00', paused: true });
 
+  if (size === 'empty') { // logins, settings and choice lists stay; every yatra, booking, payment and passenger goes
+    const keep = ['organisations', 'organisation_settings', 'profiles', 'roles', 'permissions', 'role_permissions', 'user_roles', 'destinations', 'boarding_stations', 'financial_accounts', 'notification_templates', 'simulation_state'];
+    for (const t of Object.keys(T)) if (!keep.includes(t)) delete T[t];
+    T.profiles = T.profiles.filter(p => p.demo_key); const ids = new Set(T.profiles.map(p => p.id)); T.user_roles = T.user_roles.filter(u => ids.has(u.profile_id));
+    for (const [k, n] of [['super_admin', 'Gaurav'], ['org_admin', 'Pratik']]) T.profiles.find(p => p.demo_key === k)!.full_name = n;
+    T.simulation_state[0].yatra_id = null;
+  }
   const order = ORDER.filter(t => T[t]); const missing = Object.keys(T).filter(t => !ORDER.includes(t)); if (missing.length) throw new Error('Seed order missing: ' + missing);
   await db.tx(async q => {
     await q.exec(`set local app.demo_reset = 'on'; truncate ${ORDER.join(',')} restart identity cascade`);
     for (const t of order) await insertMany(q, t, T[t]);
     await q.exec('select app.recalc_booking(id) from bookings');
     // Baseline copy: "Reset demonstration data" restores from here in seconds.
-    await q.exec(`drop schema if exists demo_base cascade; create schema demo_base; ${ORDER.filter(t => T[t] || t === 'passenger_money').map(t => `create table demo_base.${t} as table public.${t};`).join('')}`);
+    await q.exec(`drop schema if exists demo_base cascade; create schema demo_base; ${ORDER.map(t => `create table demo_base.${t} as table public.${t}${T[t] || t === 'passenger_money' ? '' : ' with no data'};`).join('')}`);
   });
   await db.exec('analyze');
   return Object.fromEntries(order.map(t => [t, T[t].length]));
@@ -246,7 +253,7 @@ export async function resetDemo(db: Db, scope: string, by: string) {
       // Bookings are referenced almost everywhere, so both restore every table except sessions and the audit log.
       const have = new Set((await q.query(`select tablename t from pg_tables where schemaname='demo_base'`)).map(r => r.t));
       await q.exec(`create temp table keep_sessions on commit drop as table sessions; create temp table keep_audit on commit drop as table audit_logs; truncate ${ORDER.join(',')} cascade`);
-      for (const t of ORDER) if (have.has(t)) { const c = await cols(q, t); await q.exec(`insert into ${t} (${c}) select ${c} from demo_base.${t}`); }
+      for (const t of ORDER) if (have.has(t)) { const c = await cols(q, t); await q.exec(`insert into ${t} (${c}) overriding system value select ${c} from demo_base.${t}`); }
       await q.exec(`insert into sessions select * from keep_sessions k where exists (select 1 from profiles p where p.id=k.profile_id) on conflict do nothing;
         insert into audit_logs (at,actor_id,action,entity,entity_id,detail) select at,(select id from profiles where id=actor_id),action,entity,entity_id,detail from keep_audit k where not exists (select 1 from audit_logs)`);
     } else if (['railway', 'hotels', 'buses'].includes(scope)) {

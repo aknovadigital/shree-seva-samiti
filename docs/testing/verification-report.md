@@ -4,11 +4,15 @@
 | Server tests, built-in database | 47 scenario tests and 5 file and staff cash tests passed |
 | The same tests on PostgreSQL 16 | 47 and 5 passed |
 | Admin panel in a real browser | 23 of 23 checks passed |
+| Empty database in a real browser | 7 of 7 passed: every page, first yatra, first booking, a booking and payment sent the way the app sends them and shown live |
 | App code check and unit tests | No problems; 11 of 11 passed |
 | App screens against a live server | Every screen opened as guest, family, yatri (Gujarati), senior (Hindi, large letters), coach in-charge, bus in-charge and management at phone width, with no error or cut-off layout |
+| App screens on an empty server | Every screen opened as guest, family, volunteers and management without an error |
 | APK | Built: 61.7 MB, Android 7 or newer, `in.shreesevasamiti.app`, signed with a test key |
 | Online setup | Rehearsed from a fresh copy: build, start with a private code, 123456 refused, picture kept after a restart, about 175 MB memory |
 | Move to another account | Rehearsed: database copied to a new owner, 158 bookings and a picture intact |
+
+GitHub's own check had failed on yatra setup: a live update could wipe typed values. Fixed.
 
 One browser run failed at the booking step while the computer was overloaded by other tests; the same check passed when run alone.
 

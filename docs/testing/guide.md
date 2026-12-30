@@ -1,7 +1,9 @@
 # Testing guide
 Login code: **123456** (or the code chosen for the online demo). All phone numbers start with `00000`.
 
-**Admin panel logins:** Super admin, Organisation admin, Yatra manager, Booking staff, Accountant, Railway, Hotel and Bus coordinator.
+The database starts empty. The numbered tests below need sample yatris: Demo control centre, *Use small dataset* (it replaces what you entered).
+
+**Admin panel logins:** Gaurav (Super admin), Pratik (Organisation admin), Yatra manager, Booking staff, Accountant, Railway, Hotel and Bus coordinator.
 **App logins:** *Yatri* (one person), *Family of six*, *Senior yatri* (large letters), and under Seva team: coach, bus and hotel in-charge, volunteer and the office roles.
 
 Open the admin panel on the laptop and the app on the phone at the same time.

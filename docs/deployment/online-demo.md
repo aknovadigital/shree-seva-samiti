@@ -8,13 +8,20 @@ This is for the **demo with fictional data only**. Do not enter real yatri detai
 3. It asks for **DEMO_CODE**. Type any 6 digits only you know. Everyone who tests needs this code to log in.
 4. Press **Apply** and wait until the web service shows **Live** (several minutes the first time).
 5. Open the address Render shows at the top of the service, for example `https://shree-seva-samiti-demo.onrender.com`. That is the admin panel.
-6. In the phone app: login page, **Server address**, type the same address, save.
+6. The demo APK already looks for `https://shree-seva-samiti-demo.onrender.com`. If Render gave another address, type it in the app: login page, **Server address**, save. To build another address in: `npm run apk -- https://your-address`.
 
-To have the address built into the app: `npm run apk -- https://your-address`.
+## The first day
+The database starts **empty**: no yatra, booking or payment. Only the logins, the settings and the lists of places and stations are there.
+1. Admin panel: sign in as **Gaurav (Super Admin)** or **Pratik (Organisation Admin)** with your code.
+2. **Yatras**, **New yatra**. Add destinations, boarding stations, coaches with fares, and the timetable.
+3. Set the status to **Registration open**. The yatra now shows in the phone app.
+4. Phone: log in with any 10-digit number and the same code, fill the form and pay (simulated). The booking and the payment appear in the admin panel at once.
+
+To start again: **Demo control centre**, **Empty everything**.
 
 ## Limits of the free plan
 - The server sleeps after 15 quiet minutes. The next visit takes about a minute.
-- The free database is deleted 30 days after it is made, with 14 days to upgrade. Make a copy before that (below) or start again with fresh demo data.
+- The free database is deleted 30 days after it is made, with 14 days to upgrade. Make a copy before that (below) or start again empty.
 - Anyone who has the address **and** the code can log in as any demo person. Change `DEMO_CODE` in Render under Environment whenever you like.
 
 ## Why not plain Cloudflare

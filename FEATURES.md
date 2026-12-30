@@ -16,6 +16,7 @@
 | Cancel: number kept, refund or JV, refund pending and done | Tested |
 | Emptied berths, rooms and bus seats with a report | Tested |
 | Live count of full tickets, minors and children; berths only for full tickets | Tested |
+| Empty start: no yatra until the admin makes one; app form and payment show live in the admin panel | Tested |
 | Ages: under 5 child, 5 to 9 minor, 10 and above full | Tested |
 
 ## Phone app

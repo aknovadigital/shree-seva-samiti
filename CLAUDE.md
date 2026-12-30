@@ -8,4 +8,5 @@
 - Permissions are `module.action`; `'a.view+b.view'` means both. A person can have single features switched on or off. Hide in the screens and refuse on the server.
 - PGlite does one task at a time: never report job progress inside a transaction. `over` is a reserved word.
 - App: every visible phrase goes through `t('…')` and needs Gujarati and Hindi in `core/i18n.dart`; a test checks this. Use `package:material_ui/material_ui.dart`.
+- `DEMO_DATASET` is `empty` by default, `small` or `large` for sample yatris. Screens must work with no yatra. Forms filled from the server use `useDraft`, so live updates never wipe typing.
 - Run before committing: `npm test`, `npm run build:admin`, `npm run test:e2e`, `flutter analyze`, `flutter test`. Update PROGRESS.md and FEATURES.md.

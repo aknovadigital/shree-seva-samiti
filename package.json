@@ -14,6 +14,6 @@
     "demo:reset": "npm run seed -w services/development-backend -- --reset",
     "apk": "node scripts/build-apk.mjs",
     "test": "npm test -w services/development-backend",
-    "test:e2e": "node scripts/e2e.mjs"
+    "test:e2e": "node scripts/e2e.mjs && node scripts/e2e-empty.mjs"
   }
 }

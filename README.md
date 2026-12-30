@@ -25,8 +25,9 @@ If the phone cannot connect, allow Node.js in Windows Firewall for *Private netw
 | What | Command |
 |---|---|
 | Start server and admin panel | `npm start` |
-| Create the demo data | `npm run demo:init` |
-| Bring the demo data back to the start | `npm run demo:reset` |
+| Start again with an empty database | `npm run demo:init` |
+| Bring the first data back | `npm run demo:reset` |
+| Use fictional sample yatris | Set `DEMO_DATASET=small` or `large` before the first start, or use the Demo control centre |
 | Build the APK | `npm run apk` or `npm run apk -- https://your-server` |
 | Server tests | `npm test` |
 | Browser tests | `npm run test:e2e` |

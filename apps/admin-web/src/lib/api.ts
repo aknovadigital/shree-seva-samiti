@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { QueryClient, useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
 import { toast } from 'sonner';
 export type Row = Record<string, any>;
@@ -12,6 +13,12 @@ export async function api<T = any>(path: string, o: { method?: string; body?: an
 }
 export const useApi = <T = any>(path: string | null, o: Partial<UseQueryOptions<T>> = {}) => useQuery<T>({ queryKey: [path], queryFn: () => api<T>(path!), enabled: !!path, ...o } as any);
 /** Runs a change, shows the result, refreshes what is on screen. */
+/** Form values taken from the server. A live update never overwrites what the person is typing; call the third item after saving. */
+export function useDraft<T>(make: () => T | undefined, deps: unknown[], first: T) {
+  const typing = useRef(false), [v, setV] = useState<T>(first);
+  useEffect(() => { if (typing.current) return; const n = make(); if (n !== undefined) setV(n); }, deps);
+  return [v, (n: T) => { typing.current = true; setV(n); }, () => { typing.current = false; }] as const;
+}
 export function useAct<V = any>(fn: (v: V) => Promise<any>, msg?: string | ((r: any) => string), done?: (r: any) => void) { const q = useQueryClient(); return useMutation({ mutationFn: fn, onSuccess: r => { if (msg) toast.success(typeof msg === 'string' ? msg : msg(r)); void q.invalidateQueries(); done?.(r); }, onError: (e: Error) => toast.error(e.message) }); }
 export async function openFile(path: string, name?: string) { try { const b = await api<Blob>(path), u = URL.createObjectURL(b); if (name) { const a = document.createElement('a'); a.href = u; a.download = name; a.click(); } else window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); } catch (e: any) { toast.error(e.message); } }
 

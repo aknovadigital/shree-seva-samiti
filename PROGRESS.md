@@ -13,7 +13,8 @@ All prototype modules are built. The APK builds, and the online setup was rehear
 - Server: bookings, person-wise accounts, allocations, attendance, messages, reports, imports, backup, demo control.
 - Admin panel: every module in the menu.
 - App: yatri, volunteer and management sides in three languages.
-- Latest: files on records, cash with staff, repayments, bus breakdown, saved filters, identity documents, money per person in the app, fix for being logged out by a late reply right after login.
+- Empty start with the logins Gaurav (Super Admin) and Pratik (Organisation Admin). Live updates no longer wipe what is being typed in yatra setup. Opening registration shows the yatra in the app.
+- Before that: files on records, cash with staff, repayments, bus breakdown, saved filters, identity documents, money per person in the app, fix for being logged out by a late reply right after login.
 
 ## Rules to remember
 Read `CLAUDE.md` first. No real money, messages, personal details or production database before the owner approves.

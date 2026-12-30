@@ -11,7 +11,7 @@ export const config = {
   jwtSecret: env.JWT_SECRET ?? 'development-only-secret',
   /** Login code of the demo. On a public address choose your own, so strangers cannot enter. */
   demoCode: env.DEMO_CODE?.trim() || '123456',
-  dataset: (env.DEMO_DATASET ?? 'large') as 'small' | 'large',
+  dataset: (env.DEMO_DATASET ?? 'empty') as 'empty' | 'small' | 'large',
 };
 if (!/^\d{6}$/.test(config.demoCode)) throw new Error('DEMO_CODE must be 6 digits.');
 // Demo login and simulators must be impossible to enable by accident in production.

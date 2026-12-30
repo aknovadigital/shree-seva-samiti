@@ -21,7 +21,7 @@ class ApiError implements Exception {
 
 class Api {
   Api({required String server, this.token, this.onSignedOut, Dio? dio}) : _dio = dio ?? Dio() {
-    _dio.options = BaseOptions(baseUrl: '$server/api', connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 25), headers: {'x-client': 'mobile'});
+    _dio.options = BaseOptions(baseUrl: '$server/api', connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 70), headers: {'x-client': 'mobile'});
     _dio.interceptors.add(InterceptorsWrapper(onRequest: (o, h) {
       if (token != null) o.headers['authorization'] = 'Bearer $token';
       if (device != null) o.headers['x-device'] = device;

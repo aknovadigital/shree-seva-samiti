@@ -83,12 +83,14 @@ void main() {
         await snap('tab$i');
       }
     }
-    final api = box.read(apiProvider), yatras = (await api.get('/public/yatras') as List), y = yatras.firstWhere((y) => y['code'] == 'VAC27')['id'];
+    final api = box.read(apiProvider), yatras = (await api.get('/public/yatras') as List), y = (yatras.where((y) => y['code'] == 'VAC27').firstOrNull ?? yatras.firstOrNull)?['id'];
     final mine = who == 'guest' ? const [] : (await api.get('/my/bookings') as List), b = mine.where((b) => b['yatra_id'] == y).firstOrNull?['id'];
     for (final p in pages) {
       at = p;
+      if (p.contains(':b') && b == null && y == null) continue;
       if (p.contains(':b') && b == null) { bad.add('$who has no booking for $p'); continue; }
       go.go('/');
+      if (p.contains(':y') && y == null || p.contains(':b') && b == null) continue; // an empty database
       go.push(p.replaceAll(':y', '$y').replaceAll(':b', '$b'));
       await snap(p);
     }

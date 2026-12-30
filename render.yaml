@@ -17,7 +17,7 @@ services:
       - { key: NODE_VERSION, value: "22" }
       - { key: APP_ENV, value: demo }
       - { key: DEMO_MODE, value: "true" }
-      - { key: DEMO_DATASET, value: small }
+      - { key: DEMO_DATASET, value: empty }
       - { key: NODE_OPTIONS, value: --max-old-space-size=380 }
       - { key: JWT_SECRET, generateValue: true }
       - { key: DEMO_CODE, sync: false } # Render asks for this once: choose any 6 digits. Everyone who tests needs it.
