@@ -18,7 +18,9 @@ Cloudflare takes the program from the `website` branch on GitHub and updates its
 6. Open the project, then **Settings**, **Variables and Secrets**, **Add**. Type: **Secret**. Name: `DEMO_CODE`. Value: 6 numbers of your own, not 123456. Save (Deploy).
 7. Open the address shown on the project page. The admin panel is at the same address with `/admin` at the end.
 
-**No box for the branch?** The first build then uses `main` and stops with an error. Nothing is published. Open the project, **Settings**, **Builds**, change the branch to `website`, save, and start the build again.
+**No box for the branch?** The first build then uses `main` and stops with an error. Nothing is published. Open the project, **Settings**, **Builds**, change the branch to `website`, and save. The next change in GitHub starts a new build.
+
+**"Disconnected from your Git account"?** Press **Disconnect** on this project, then **Connect**, choose the repository again and fill in the two commands again, because the boxes are emptied.
 
 `DEMO_CODE` is the login code for everyone. Do not send it in a chat or write it in GitHub. Give it only to people who may test.
 
