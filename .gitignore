@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.data/
+.env
+*.log
+build/
+.dart_tool/
+*.apk
+*.jks
+key.properties
+local.properties
+.gradle/
