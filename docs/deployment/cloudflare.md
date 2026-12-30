@@ -6,17 +6,19 @@ Cloudflare takes the program from the `website` branch on GitHub and updates its
 ## Set it up once (about 10 minutes)
 
 1. Open https://dash.cloudflare.com and sign in to the account.
-2. In the menu choose **Workers & Pages**, then **Create**, then **Import a repository** (Get started).
-3. Connect GitHub when asked and choose **shree-seva-samiti**.
+2. In the menu choose **Workers & Pages**, then **Create application**, then **GitHub**.
+3. Sign in to GitHub when asked, allow access to **shree-seva-samiti** only, and choose it.
 4. Fill in:
    - Project name: `shree-seva-samiti` (exactly this)
-   - Production branch: `website`
+   - Production branch: `website` (if this box is not shown, see below)
    - Build command: `npm run build:cloudflare`
    - Deploy command: `npx wrangler@4 deploy`
    - Switch **off** builds for other branches.
 5. Press **Deploy** and wait a few minutes until it says the build succeeded.
 6. Open the project, then **Settings**, **Variables and Secrets**, **Add**. Type: **Secret**. Name: `DEMO_CODE`. Value: 6 numbers of your own, not 123456. Save (Deploy).
 7. Open the address shown on the project page. The admin panel is at the same address with `/admin` at the end.
+
+**No box for the branch?** The first build then uses `main` and stops with an error. Nothing is published. Open the project, **Settings**, **Builds**, change the branch to `website`, save, and start the build again.
 
 `DEMO_CODE` is the login code for everyone. Do not send it in a chat or write it in GitHub. Give it only to people who may test.
 
