@@ -8,12 +8,16 @@ import '../core/i18n.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
+import 'photo.dart';
 
 const berths = {'any': 'Any berth', 'lower': 'Lower berth', 'middle': 'Middle berth', 'upper': 'Upper berth', 'side_lower': 'Side lower berth', 'side_upper': 'Side upper berth'};
 const diets = {'regular': 'Regular', 'jain': 'Jain', 'no_onion_garlic': 'No onion or garlic', 'diabetic': 'Diabetic'};
 const genders = {'male': 'Male', 'female': 'Female', 'other': 'Other'};
 
 DropdownMenuItem<String> _item(MapEntry<String, String> e) => DropdownMenuItem(value: e.key, child: Text(t(e.value), overflow: TextOverflow.ellipsis));
+/// Child, minor or full ticket, from the age limits of the yatra. Only a full ticket gets a berth.
+String ticketFor(Map y, int age) => age <= y['child_max_age'] ? 'child' : age <= y['minor_max_age'] ? 'minor' : 'full';
+int fareFor(Map y, Map cat, int age) => cat[{'child': 'child_paise', 'minor': 'minor_paise', 'full': 'adult_paise'}[ticketFor(y, age)]] as int;
 int ageOn(String dob, String on) {
   final a = DateTime.parse(dob), b = DateTime.parse(on);
   return b.year - a.year - (b.month < a.month || b.month == a.month && b.day < a.day ? 1 : 0);
@@ -130,7 +134,7 @@ class _BookState extends ConsumerState<BookPage> {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme, y = ref.watch(dataProvider('/public/yatras/${widget.id}')).value?.data as Json?;
     if (y == null || !ready) return Screen(t('Book this yatra'), Data('/public/yatras/${widget.id}', (_, _) => const SizedBox.shrink()));
-    final cats = (y['categories'] as List).cast<Json>(), cat = cats.firstWhere((c) => c['id'] == d['cat'], orElse: () => cats.first), total = pax.fold<int>(0, (s, p) => s + (ageOn(p['dob'], y['start_date']) <= y['child_max_age'] ? cat['child_paise'] as int : cat['adult_paise'] as int));
+    final cats = (y['categories'] as List).cast<Json>(), cat = cats.firstWhere((c) => c['id'] == d['cat'], orElse: () => cats.first), total = pax.fold<int>(0, (s, p) => s + (fareFor(y, cat, ageOn(p['dob'], y['start_date']))));
     final fam = ref.watch(dataProvider('/my/family')).value?.data as List? ?? const [];
     final steps = [
       [
@@ -148,13 +152,13 @@ class _BookState extends ConsumerState<BookPage> {
         if (!staff && fam.isNotEmpty) Wrap(spacing: 8, runSpacing: 4, children: [
           for (final f in fam.cast<Json>()) FilterChip(label: Text('${f['full_name']}'), selected: pax.any((p) => p['source_profile_id'] == f['id']), onSelected: (on) => set({'pax': on ? [...pax, {'full_name': f['full_name'], 'dob': f['dob'], 'gender': f['gender'], 'phone': f['phone'], 'relation': f['relation'], 'diet': f['diet'], 'berth_pref': f['berth_pref'], 'source_profile_id': f['id']}] : pax.where((p) => p['source_profile_id'] != f['id']).toList()})),
         ]),
-        for (final (i, p) in pax.indexed) Panel(onTap: () => edit(i), child: Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${p['full_name']}', style: tt.titleMedium), Text('${ageOn(p['dob'], y['start_date'])} ${t('years')}, ${t(genders[p['gender']] ?? '')}, ${t(berths[p['berth_pref']] ?? 'Any berth')}', style: const TextStyle(color: C.muted))])), IconButton(tooltip: t('Remove'), icon: const Icon(Icons.close_rounded), onPressed: () => set({'pax': [...pax]..removeAt(i)}))])),
+        for (final (i, p) in pax.indexed) Panel(onTap: () => edit(i), child: Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${p['full_name']}', style: tt.titleMedium), Text('${ageOn(p['dob'], y['start_date'])} ${t('years')}, ${t(genders[p['gender']] ?? '')}, ${ticketFor(y, ageOn(p['dob'], y['start_date'])) == 'full' ? t(berths[p['berth_pref']] ?? 'Any berth') : t('No berth')}', style: const TextStyle(color: C.muted))])), IconButton(tooltip: t('Remove'), icon: const Icon(Icons.close_rounded), onPressed: () => set({'pax': [...pax]..removeAt(i)}))])),
         OutlinedButton.icon(onPressed: edit, icon: const Icon(Icons.person_add_alt_rounded), label: Text(t('Add a person'))),
       ],
       [
         Panel(title: '${y['name']}', child: Column(children: [
           Pair(t('Travel category'), t('${cat['name']}')), Pair(t('Boarding station'), '${(y['stations'] as List).firstWhere((s) => s['id'] == (d['station'] ?? y['stations'][0]['id']))['name']}'), Pair(t('Yatris'), '${pax.length}'),
-          for (final p in pax) Pair('${p['full_name']}', money(ageOn(p['dob'], y['start_date']) <= y['child_max_age'] ? cat['child_paise'] : cat['adult_paise'])),
+          for (final p in pax) Pair('${p['full_name']}', money(fareFor(y, cat, ageOn(p['dob'], y['start_date'])))),
           const Divider(height: 20), Pair(t('Total'), money(total), strong: true),
         ])),
         if (holdUntil != null) Text('${t('Seats are kept for you until')} ${dayTime(holdUntil)}', style: const TextStyle(color: C.success, fontWeight: FontWeight.w600)) else if (cat['available'] < pax.length) Text(t('Seats are full. You can join the waiting list. No payment is needed now.'), style: const TextStyle(color: C.warning, fontWeight: FontWeight.w600)),
@@ -213,7 +217,7 @@ class BookingPage extends ConsumerWidget {
         for (final p in pax) Panel(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(constraints: const BoxConstraints(minWidth: 44), padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: C.sand, borderRadius: BorderRadius.circular(8)), child: Text('${p['yatri_seq']}', textAlign: TextAlign.center, style: tt.titleMedium!.copyWith(color: C.maroon))), const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${p['full_name']}', style: tt.titleMedium), Text('${p['age']} ${t('years')}, ${t(nice(p['gender']))}${p['coach'] == null ? '' : '  •  ${p['coach']}-${p['berth']} ${p['berth_type']}'}', style: const TextStyle(color: C.muted)), if (p['status'] != 'active') Padding(padding: const EdgeInsets.only(top: 6), child: Status(p['status'])), for (final r in reqs.where((r) => r['passenger_id'] == p['id'] && r['status'] == 'pending')) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${t(nice(r['kind']))}: ${t('waiting for the office')}', style: const TextStyle(color: C.warning)))])),
-          if (!staff && open && p['status'] == 'active') PopupMenuButton<String>(tooltip: t('More'), onSelected: (k) => ask(p, k), itemBuilder: (_) => [PopupMenuItem(value: 'correction', child: Text(t('Ask for a correction'))), PopupMenuItem(value: 'cancellation', child: Text(t('Ask to cancel')))]),
+          if (!staff && open && p['status'] == 'active') PopupMenuButton<String>(tooltip: t('More'), onSelected: (k) => k == 'photo' ? changePhoto(context, ref, p, after: reload) : ask(p, k), itemBuilder: (_) => [PopupMenuItem(value: 'photo', child: Text(t(p['photo_at'] == null ? 'Add photo' : 'Change photo'))), PopupMenuItem(value: 'correction', child: Text(t('Ask for a correction'))), PopupMenuItem(value: 'cancellation', child: Text(t('Ask to cancel')))]),
         ])),
         if (pays.isNotEmpty) Panel(title: t('Receipts'), child: Column(children: [for (final p in pays) ListTile(contentPadding: EdgeInsets.zero, title: Text(money(p['amount_paise']), style: tt.titleMedium), subtitle: Text('${dayTime(p['paid_at'])}, ${t(nice(p['method']))}'), trailing: p['receipt_no'] == null ? Status(p['status']) : TextButton(onPressed: () => openPdf(context, ref, '/payments/${p['id']}/receipt', '${p['receipt_no']}.pdf'), child: Text(t('Receipt'))))])),
         if (refunds.isNotEmpty) Panel(title: t('Refunds'), child: Column(children: [for (final r in refunds) ListTile(contentPadding: EdgeInsets.zero, title: Text(money(r['amount_paise']), style: tt.titleMedium), subtitle: Text('${r['reason'] ?? ''}'), trailing: Status(r['status']))])),

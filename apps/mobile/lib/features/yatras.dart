@@ -71,7 +71,7 @@ class YatraPage extends ConsumerWidget {
       if ('${y['description'] ?? ''}'.isNotEmpty) Text('${y['description']}', style: const TextStyle(height: 1.5)),
       Panel(title: t('Travel category and price'), child: Column(children: [
         for (final c in (y['categories'] as List).cast<Json>()) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t('${c['name']}'), style: tt.titleMedium), Text('${t('Child up to')} ${y['child_max_age']} ${t('years')}: ${money(c['child_paise'])}', style: const TextStyle(color: C.muted))])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t('${c['name']}'), style: tt.titleMedium), Text('${t('Minor')} (${y['child_max_age'] + 1}-${y['minor_max_age']}): ${money(c['minor_paise'])}\n${t('Child')} (0-${y['child_max_age']}): ${money(c['child_paise'])}', style: const TextStyle(color: C.muted))])),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(money(c['adult_paise']), style: tt.titleMedium), if (open) Text(c['available'] > 0 ? '${c['available']} ${t('seats left')}' : t('Waiting list'), style: TextStyle(color: c['available'] > 0 ? C.success : C.warning))]),
         ])),
       ])),

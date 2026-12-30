@@ -48,7 +48,7 @@ class _OnboardingState extends ConsumerState<OnboardingPage> {
       ],
       [
         Text(t('Your privacy'), style: tt.headlineSmall),
-        for (final (i, a, b) in [(Icons.lock_outline_rounded, 'Your details stay private', 'Only you and authorised staff can see your booking.'), (Icons.notifications_none_rounded, 'Notifications', 'For bus, train and emergency messages. We ask before turning them on.'), (Icons.photo_camera_outlined, 'Camera', 'Used only by volunteers, to scan Yatri cards.'), (Icons.location_off_outlined, 'No location tracking', 'This app does not follow where you go.')])
+        for (final (i, a, b) in [(Icons.lock_outline_rounded, 'Your details stay private', 'Only you and authorised staff can see your booking.'), (Icons.notifications_none_rounded, 'Notifications', 'For bus, train and emergency messages. We ask before turning them on.'), (Icons.photo_camera_outlined, 'Camera', 'To take your photo, and for volunteers to scan Yatri cards.'), (Icons.location_off_outlined, 'No location tracking', 'This app does not follow where you go.')])
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(i, color: C.maroon), const SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t(a), style: tt.titleMedium), Text(t(b), style: const TextStyle(color: C.muted))]))]),
       ],
     ];

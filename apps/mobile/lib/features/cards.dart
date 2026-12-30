@@ -7,6 +7,7 @@ import '../core/i18n.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
+import 'photo.dart';
 
 /// Cards of the yatra that matters now: the running one, else the next one.
 List<Json> currentCards(dynamic data) {
@@ -55,6 +56,7 @@ class CardsTab extends ConsumerWidget {
         PersonPicker(cards),
         GestureDetector(onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => FullCard(c))), child: YatriCard(c)),
         FilledButton.icon(onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => FullCard(c))), icon: const Icon(Icons.fullscreen_rounded), label: Text(t('Show full screen'))),
+        PhotoButton(c),
         Row(children: [
           Expanded(child: OutlinedButton.icon(onPressed: () => openPdf(context, ref, '/passengers/${c['id']}/card.pdf', 'yatri-card-${c['yatri_seq']}.pdf'), icon: const Icon(Icons.picture_as_pdf_outlined), label: Text(t('Open PDF')))),
           const SizedBox(width: 10),
@@ -89,7 +91,8 @@ class YatriCard extends StatelessWidget {
           Padding(
               padding: const EdgeInsets.all(16),
               child: Column(children: [
-                Row(children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (c['photo_at'] != null) Padding(padding: const EdgeInsets.only(right: 12), child: YatriPhoto(c, width: 76, height: 96)),
                   Semantics(
                       label: '${t('Yatri number')} ${c['yatri_seq']}',
                       excludeSemantics: true,

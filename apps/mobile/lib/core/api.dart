@@ -55,6 +55,9 @@ class Api {
     return f;
   }
 
+  Future<List<int>> bytes(String p) async => (await _run(() => _dio.get<List<int>>(p, options: Options(responseType: ResponseType.bytes)))) as List<int>;
+  Future<dynamic> upload(String p, List<int> data, String name) => _run(() => _dio.post(p, data: FormData.fromMap({'file': MultipartFile.fromBytes(data, filename: name)})));
+
   /// Topic names pushed by the server. Ends when the connection drops.
   Stream<String> events() async* {
     final r = await _dio.get<ResponseBody>('/events', options: Options(responseType: ResponseType.stream, receiveTimeout: const Duration(seconds: 70)));

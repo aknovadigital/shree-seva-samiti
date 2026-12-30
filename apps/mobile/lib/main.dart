@@ -1,122 +1,141 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'core/api.dart';
+import 'core/i18n.dart';
+import 'core/state.dart';
+import 'core/theme.dart';
+import 'core/ui.dart';
+import 'features/booking.dart';
+import 'features/cards.dart';
+import 'features/find.dart';
+import 'features/help.dart';
+import 'features/home.dart';
+import 'features/manage.dart';
+import 'features/onboarding.dart';
+import 'features/volunteer.dart';
+import 'features/yatras.dart';
 
-void main() {
-  runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting();
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getString('device') == null) await prefs.setString('device', newId());
+  await Notices.init();
+  runApp(ProviderScope(overrides: [prefsProvider.overrideWithValue(prefs)], child: const SevaApp()));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+final routerProvider = Provider<GoRouter>((ref) {
+  GoRoute r(String p, Widget Function(GoRouterState s) f) => GoRoute(path: p, builder: (_, s) => f(s));
+  String id(GoRouterState s) => s.pathParameters['id']!;
+  return GoRouter(initialLocation: ref.read(settingsProvider).onboarded ? '/' : '/welcome', routes: [
+    r('/', (_) => const HomeShell()), r('/welcome', (_) => const OnboardingPage()), r('/login', (_) => const LoginPage()),
+    r('/yatras', (_) => Screen(t('Yatras'), const YatrasTab())), r('/yatra/:id', (s) => YatraPage(id(s))), r('/book/:id', (s) => BookPage(id(s))), r('/booking/:id', (s) => BookingPage(id(s))), r('/pay/:id', (s) => PayPage(id(s))), r('/bookings', (_) => const BookingsPage()),
+    r('/card', (_) => Screen(t('My card'), const CardsTab())), r('/train', (_) => const FindTrain()), r('/bus', (_) => const FindBus()), r('/hotel', (_) => const FindHotel()), r('/family-status', (_) => const FamilyStatus()),
+    r('/sos', (_) => const SosPage()), r('/help', (_) => const HelpPage()), r('/faq', (_) => const FaqPage()), r('/tickets', (_) => const TicketsPage()), r('/lost-found', (_) => const LostFoundPage()), r('/gallery', (_) => const GalleryPage()), r('/checklist', (_) => const ChecklistPage()), r('/feedback/:id', (s) => FeedbackPage(id(s))), r('/family', (_) => const FamilyPage()), r('/privacy', (_) => const PrivacyPage()),
+    r('/find-bookings', (_) => const FindBookings()), r('/emergencies', (_) => const EmergenciesPage()), r('/control', (_) => const ControlPage()), r('/announce', (_) => const AnnouncePage()),
+  ]);
+});
 
-  // This widget is the root of your application.
+class SevaApp extends ConsumerWidget {
+  const SevaApp({super.key});
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsProvider);
+    return MaterialApp.router(
+      title: 'Shree Seva Samiti',
+      debugShowCheckedModeBanner: false,
+      theme: appTheme(senior: s.senior),
+      locale: Locale(s.lang),
+      supportedLocales: const [Locale('en'), Locale('hi'), Locale('gu')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      routerConfig: ref.watch(routerProvider),
+      builder: (c, child) {
+        final m = MediaQuery.of(c);
+        return AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.dark, child: MediaQuery(data: m.copyWith(textScaler: TextScaler.linear(seniorScale(m.textScaler.scale(1), s.senior)), disableAnimations: s.senior || m.disableAnimations), child: _LanguageScope(lang: s.lang, child: child!)));
+      },
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
+/// Rebuilds every open page when the language changes, so nothing keeps the old words.
+class _LanguageScope extends StatefulWidget {
+  const _LanguageScope({required this.lang, required this.child});
+  final String lang;
+  final Widget child;
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<_LanguageScope> createState() => _LanguageScopeState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _LanguageScopeState extends State<_LanguageScope> {
+  @override
+  void didUpdateWidget(_LanguageScope old) {
+    super.didUpdateWidget(old);
+    if (old.lang == widget.lang) return;
+    void all(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(all);
+    }
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? (context as Element).visitChildren(all) : null);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+class HomeShell extends ConsumerStatefulWidget {
+  const HomeShell({super.key});
+  @override
+  ConsumerState<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends ConsumerState<HomeShell> {
+  int tab = 0;
+  final _shown = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    // New messages appear as phone notifications while the app is open.
+    ref.listenManual(dataProvider('/my/notices'), (a, b) {
+      final now = ((b.value?.data as List?) ?? const []).cast<Json>().where((n) => n['read_at'] == null);
+      if (a?.value != null) {
+        for (final n in now.where((n) => !_shown.contains(n['id']))) {
+          Notices.show(tr(n, 'title'), tr(n, 'body'), urgent: n['priority'] == 'urgent' || n['priority'] == 'emergency');
+        }
+      }
+      _shown.addAll(now.map((n) => '${n['id']}'));
     });
+    ref.listenManual(dataProvider(packPath), (_, b) {
+      final d = b.value;
+      if (d != null && !d.stale) ref.read(dbProvider).loadServerMarks((d.data['recorded'] as List).cast<Json>());
+    }, onError: (_, _) {});
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
-    );
+    final ses = ref.watch(sessionProvider);
+    if (ses.isLoading && !ses.hasValue) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final s = ses.value ?? const Session(), me = s.me;
+    final books = s.role == Role.yatri ? ((ref.watch(dataProvider('/my/bookings')).value?.data as List?) ?? const []).cast<Json>() : const <Json>[];
+    final live = books.where((b) => b['yatra_status'] == 'in_progress' && !const {'cancelled', 'waiting_list'}.contains(b['status'])).firstOrNull;
+    final tabs = switch (s.role) {
+      Role.volunteer => [('Duty', Icons.volunteer_activism_outlined, const DutyTab() as Widget), if (s.can('attendance.create')) ...[('Scan', Icons.qr_code_scanner_rounded, const ScanTab()), ('People', Icons.groups_outlined, const PeopleTab())], ('Updates', Icons.notifications_none_rounded, const NoticesTab()), ('Profile', Icons.person_outline_rounded, const ProfileTab())],
+      Role.management => [('Home', Icons.home_outlined, const ManageHome() as Widget), if (s.can('booking.view') || s.can('passenger.view')) ('Search', Icons.search_rounded, const SearchTab()), ('Approvals', Icons.task_alt_rounded, const ApprovalsTab()), ('Updates', Icons.notifications_none_rounded, const NoticesTab()), ('Profile', Icons.person_outline_rounded, const ProfileTab())],
+      _ => [('Home', Icons.home_outlined, const YatriHome() as Widget), live == null ? ('Yatras', Icons.temple_hindu_outlined, const YatrasTab()) : ('Plan', Icons.calendar_today_outlined, PlanTab(live['yatra_id'])), ('My card', Icons.badge_outlined, const CardsTab()), ('Updates', Icons.notifications_none_rounded, const NoticesTab()), ('Profile', Icons.person_outline_rounded, const ProfileTab())],
+    };
+    final i = tab.clamp(0, tabs.length - 1), unread = me == null ? 0 : ((ref.watch(dataProvider('/my/notices')).value?.data as List?) ?? const []).where((n) => n['read_at'] == null).length;
+    return PopScope(
+        canPop: i == 0,
+        onPopInvokedWithResult: (done, _) { if (!done) setState(() => tab = 0); },
+        child: Scaffold(
+          appBar: AppBar(titleSpacing: 12, title: Row(children: [Image.asset('assets/logo-flat.png', width: 38), const SizedBox(width: 10), Expanded(child: Text(orgName(), overflow: TextOverflow.ellipsis))]), actions: [if (s.role == Role.yatri && live != null) IconButton(tooltip: t('Emergency help'), icon: const Icon(Icons.sos_rounded, color: C.error, size: 30), onPressed: () => context.push('/sos'))]),
+          body: Column(children: [const DemoStrip(), Expanded(child: KeyedSubtree(key: ValueKey('${me?['id']}-${tabs[i].$1}'), child: tabs[i].$3))]),
+          bottomNavigationBar: NavigationBar(selectedIndex: i, onDestinationSelected: (v) => setState(() => tab = v), destinations: [for (final x in tabs) NavigationDestination(icon: x.$1 == 'Updates' && unread > 0 ? Badge(label: Text('$unread'), child: Icon(x.$2)) : Icon(x.$2), label: t(x.$1))]),
+        ));
   }
 }

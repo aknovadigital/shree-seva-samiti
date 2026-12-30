@@ -1,7 +1,7 @@
 const A = (m: string, actions: string) => actions.split(' ').map(a => `${m}.${a}`);
 const MODULES: Record<string, string> = {
   yatra: 'view create edit publish export backup', booking: 'view create edit approve cancel export print', passenger: 'view edit export', medical: 'view edit', document: 'view create',
-  payment: 'view create approve cancel export print', refund: 'view create approve refund export', railway: 'view edit assign publish export', hotel: 'view edit assign publish export', bus: 'view edit assign publish export',
+  payment: 'view create approve cancel transfer export print', refund: 'view create approve refund export', railway: 'view edit assign publish export', hotel: 'view edit assign publish export', bus: 'view edit assign publish export',
   food: 'view edit export', volunteer: 'view assign export', attendance: 'view create edit export', card: 'view print', announcement: 'view create publish export', emergency: 'view edit assign export', support: 'view edit export',
   vendor: 'view edit sensitive export', expense: 'view create approve export', report: 'view export', gallery: 'view edit export', staff: 'view edit export', audit: 'view export', settings: 'view edit sensitive', demo: 'view edit',
 };
