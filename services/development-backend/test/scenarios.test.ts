@@ -98,3 +98,30 @@ describe('prototype scenarios', () => {
   it('18: reset restores the original data exactly', async () => { await call('org_admin', 'POST', '/demo/control', { delay_minutes: 30, kind: 'train' }); expect((await call('org_admin', 'POST', '/demo/reset', { scope: 'all' })).status).toBe(400); await ok('org_admin', 'POST', '/demo/reset', { scope: 'all', confirm: 'RESET' }); for (const t of ['bookings', 'booking_passengers', 'payments', 'journal_lines', 'train_allocations', 'bus_allocations', 'room_allocations', 'travel_categories']) { const [d] = await db.query(`select (select count(*)::int from (table ${t} except table demo_base.${t}) x) a, (select count(*)::int from (table demo_base.${t} except table ${t}) x) b`); expect([t, d.a, d.b]).toEqual([t, 0, 0]); } const sim = (await db.query('select phase, day_no, network_down from simulation_state'))[0]; expect(sim).toEqual({ phase: 'registration_open', day_no: 0, network_down: false }); expect((await call('org_admin', 'GET', '/me')).status).toBe(200); }, 30000);
   it('demo login cannot run in production', async () => { const { execFileSync } = await import('node:child_process'); expect(() => execFileSync(process.execPath, ['--import', 'tsx', '-e', "await import('./src/config.ts')"], { env: { ...process.env, APP_ENV: 'production' }, stdio: 'pipe' })).toThrow(/DEMO_MODE/); });
 });
+
+const yatra = () => ok('super_admin', 'GET', `/yatras/${Y}`);
+describe('yatra setup and running numbers', () => {
+  it('gives every yatri the next number, even when added to an old form', async () => {
+    const y = await yatra(), cat = y.categories.find((c: any) => c.available > 4), book = async (n: number) => (await call('booking_staff', 'POST', '/bookings', { yatra_id: y.id, category_id: cat.id, station_id: y.stations[0].id, contact_name: 'Number Test', phone: '00000 77777', idempotency_key: crypto.randomUUID(), passengers: Array.from({ length: n }, (_, i) => ({ full_name: `Number Test ${i}`, age: 30 + i, gender: 'male' })) })).body;
+    const max = (await db.query('select max(yatri_seq)::int n from booking_passengers where yatra_id=$1', [y.id]))[0].n; const a = await book(2), b = await book(1); await call('booking_staff', 'POST', `/bookings/${a.id}/action/add-passengers`, { passengers: [{ full_name: 'Late Person', age: 40, gender: 'female' }] });
+    const seq = async (id: string) => (await db.query('select yatri_seq from booking_passengers where booking_id=$1 order by yatri_seq', [id])).map(r => r.yatri_seq); expect(await seq(a.id)).toEqual([max + 1, max + 2, max + 4]); expect(await seq(b.id)).toEqual([max + 3]);
+    const forms = (await db.query('select form_no::int n from bookings where id in ($1,$2) order by 1', [a.id, b.id])).map(r => r.n); expect(forms[1]).toBe(forms[0] + 1);
+    await expect(db.query('update booking_passengers set yatri_seq=1 where booking_id=$1', [b.id])).rejects.toThrow();
+  });
+  it('never gives one number twice when many people book at the same moment', async () => {
+    const y = await yatra(), cat = y.categories.reduce((a: any, b: any) => (b.available > a.available ? b : a)); const rs = await Promise.all(Array.from({ length: 8 }, (_, i) => call('booking_staff', 'POST', '/bookings', { yatra_id: y.id, category_id: cat.id, station_id: y.stations[0].id, contact_name: `Rush ${i}`, phone: '00000 66666', idempotency_key: crypto.randomUUID(), passengers: [1, 2].map(n => ({ full_name: `Rush ${i} ${n}`, age: 30, gender: 'male' })) }))); expect(rs.every(r => r.status === 200)).toBe(true);
+    const n = (await db.query('select yatri_seq from booking_passengers where booking_id = any($1::uuid[]) order by 1', [rs.map(r => r.body.id)])).map(r => r.yatri_seq); expect(n).toEqual(Array.from({ length: 16 }, (_, i) => n[0] + i));
+  });
+  it('lets the master admin plan an empty yatra completely', async () => {
+    const S = 'super_admin', id = (await call(S, 'POST', '/yatras', { name: 'Setup Test', code: 'SET29', start_date: '2029-01-10', days: 5 })).body.id, put = (p: string, b: any, who = S) => call(who, 'PUT', `/yatras/${id}/${p}`, b);
+    expect((await put('train', { name: 'Test Special', number: '00999', classes: [{ code: 'SL', coaches: 2, adult_paise: 900000 }, { code: '3A', coaches: 1, adult_paise: 1500000 }] })).body.coaches).toBe(3);
+    expect((await put('stops', { stops: [{ new_name: 'Dwarka Test', from_day: 2, to_day: 3, bus_provided: true }, { new_name: 'Somnath Test', from_day: 4, to_day: 4, overnight: false, bus_provided: false }] })).status).toBe(200); expect((await put('buses', { count: 2, seats: 40 })).status).toBe(200);
+    expect((await put('days/2', { title: 'Dwarka', activities: [{ time: '08:00', kind: 'breakfast', title: 'Breakfast' }, { time: '10:00', kind: 'darshan', title: 'Darshan', location: 'Temple' }] })).status).toBe(200); expect((await put('stations', { stations: [{ name: 'Surat', time: '05:30' }] })).status).toBe(200);
+    const d = (await call(S, 'GET', `/yatras/${id}`)).body; expect(d.categories.map((c: any) => c.confirmed_capacity).sort((a: number, b: number) => a - b)).toEqual([70, 156]); expect(d.stops.map((s: any) => s.bus_provided)).toEqual([true, false]); expect(d.days).toHaveLength(5); expect(d.days[1].activities[0].title_gu).toBe('નાસ્તો');
+    const trips = await db.query('select yd.bus_provided, count(*)::int n from bus_trips t join yatra_destinations yd on yd.id=t.stay_id where yd.yatra_id=$1 group by 1', [id]); expect(trips).toEqual([{ bus_provided: true, n: 2 }]);
+    expect((await put('stops', { stops: [{ new_name: 'Too late', from_day: 9, to_day: 9 }] })).status).toBe(400); expect((await put('train', { name: 'x', classes: [] }, 'accountant')).status).toBe(403);
+  });
+  it('will not remove coaches or destinations that already have passengers', async () => {
+    const y = await yatra(); expect((await call('super_admin', 'PUT', `/yatras/${y.id}/train`, { name: 'Train', classes: [{ code: 'SL', coaches: 1 }] })).status).toBe(409); expect((await call('super_admin', 'PUT', `/yatras/${y.id}/stops`, { stops: y.stops.slice(1) })).status).toBe(409);
+  });
+});

@@ -1,4 +1,4 @@
-package `in`.shreesevasamiti.shree_seva_samiti
+package `in`.shreesevasamiti.app
 
 import io.flutter.embedding.android.FlutterActivity
 
