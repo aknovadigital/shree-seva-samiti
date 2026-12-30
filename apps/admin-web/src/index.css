@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@theme inline { --font-sans: "Inter Variable", "Noto Sans Gujarati", "Noto Sans Devanagari", sans-serif; --font-display: "Poppins", "Noto Sans Gujarati", "Noto Sans Devanagari", sans-serif;
+  --color-saffron: var(--saffron); --color-maroon: var(--maroon); --color-gold: #C89B4A; --color-bg: var(--bg); --color-card: var(--card); --color-sunk: var(--sunk); --color-ink: var(--ink); --color-muted: var(--muted); --color-line: var(--line); --color-good: var(--good); --color-warn: var(--warn); --color-bad: var(--bad); --color-info: var(--info); }
+:root { --saffron: #B9530B; --brand: #E87520; --maroon: #701C2B; --bg: #FFF9F0; --card: #FFFFFF; --sunk: #F9EFE0; --ink: #241C19; --muted: #71645D; --line: #EBDDC8; --good: #18864B; --warn: #A85A04; --bad: #C62828; --info: #2B5C8A; --side: #5A1522; color-scheme: light; }
+.dark { --saffron: #F39A55; --brand: #E87520; --maroon: #E9A3AE; --bg: #1A1311; --card: #241B18; --sunk: #2F2420; --ink: #F6ECE0; --muted: #B7A79B; --line: #43342D; --good: #5CC98C; --warn: #F0AE57; --bad: #F48A84; --info: #8DBBE5; --side: #2A0D14; color-scheme: dark; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 14px; font-variant-numeric: tabular-nums; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+button:not(:disabled), a, select, summary { cursor: pointer; }
+::selection { background: #E8752044; }
+.skeleton { background: linear-gradient(90deg, var(--sunk), var(--line), var(--sunk)); background-size: 200% 100%; animation: sk 1.4s infinite; border-radius: 6px; }
+@keyframes sk { to { background-position: -200% 0 } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media print { aside, header, .no-print { display: none !important; } main { padding: 0 !important; } }

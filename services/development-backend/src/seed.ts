@@ -105,7 +105,7 @@ export async function seed(db: Db, size: 'small' | 'large' = 'large') {
   type Yt = typeof main;
   const book = (y: Yt, n: number, c: string, o: { status: string; owner?: Row; ages: number[]; pay: number; daysAgoFrom?: number; cancelled?: boolean }) => {
     const cat = y.cat[c], last = o.owner ? o.owner.full_name.split(' ')[1] : pick(LAST), yr = y.start.slice(0, 4), bref = ref('SSS', yr), id = uid();
-    const booked = addDays(y.start, -int(125, 195)), ph = o.owner?.phone ?? phone(), pax: Row[] = [];
+    const booked = addDays(y.start, -int(165, 235)), ph = o.owner?.phone ?? phone(), pax: Row[] = [];
     for (let i = 0; i < n + (o.cancelled ? 1 : 0); i++) {
       const age = o.ages[i] ?? int(35, 58), g = i === 0 && o.owner ? (o.owner.full_name === 'Savita Joshi' ? 'female' : 'male') : i === 1 ? (pax[0].gender === 'male' ? 'female' : 'male') : r() < .52 ? 'female' : 'male', sen = age >= 60, child = age <= 11, gone = i >= n;
       const p = put('booking_passengers', { id: uid(), booking_id: id, yatra_id: y.id, seq: i + 1, yatri_no: `${bref}-${String(i + 1).padStart(2, '0')}`, full_name: i === 0 && o.owner ? o.owner.full_name : `${pick(g === 'male' ? MALE : FEMALE)} ${last}`, dob: `${Number(yr) - age}-01-${String(int(1, 28)).padStart(2, '0')}`, age, gender: g, phone: i < 2 ? (i ? phone() : ph) : null, relation: i === 0 ? 'Self' : i === 1 && age > 20 ? 'Spouse' : child || age < 25 ? 'Child' : 'Relative',
@@ -153,7 +153,7 @@ export async function seed(db: Db, size: 'small' | 'large' = 'large') {
   T.booking_passengers.filter(p => p.booking_id === T.bookings[1].id).slice(1, 4).forEach(p => put('passenger_profiles', { id: uid(), owner_id: family.id, full_name: p.full_name, dob: p.dob, gender: p.gender, relation: p.relation, phone: p.phone, diet: p.diet, berth_pref: p.berth_pref }));
 
   // ---- train ----
-  const pub = (kind: string, report: any) => put('allocation_versions', { id: uid(), yatra_id: main.id, kind, version: 1, status: 'published', note: 'Initial demo allocation', report, published_at: ist('2027-04-10', '12:00') }).id;
+  const pub = (kind: string, report: any) => put('allocation_versions', { id: uid(), yatra_id: main.id, kind, version: 1, status: 'published', note: 'Initial demo allocation', report, published_at: ist('2026-12-20', '12:00') }).id;
   const slim = (rp: any) => ({ allocated: rp.allocated, unallocated: rp.unallocated, unmet: rp.unmet, separated: rp.separated });
   const train = put('trains', { id: uid(), yatra_id: main.id, name: 'Shree Seva Samiti Special (Demo)', number: '00901' }), berths: Berth[] = [], coaches: Row[] = []; let cs = 0;
   for (const [layout, n] of plan) for (let i = 1; i <= n; i++) { const c = put('coaches', { id: uid(), train_id: train.id, category_id: main.cat[layout].id, code: `${{ SL: 'S', '3A': 'B', '2A': 'A' }[layout]}${i}`, seq: ++cs, layout }); coaches.push(c);
