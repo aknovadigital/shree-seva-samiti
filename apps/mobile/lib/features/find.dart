@@ -7,6 +7,7 @@ import '../core/i18n.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
+import 'files.dart';
 import 'cards.dart';
 
 /// Destination to show: today's, else the next one.
@@ -125,6 +126,7 @@ class _FindBusState extends State<FindBus> {
             Panel(color: C.maroon, child: Row(children: [
               for (final (l, v) in [('Bus number', b['number']), ('Seat', b['seat'] ?? t('With family'))]) Expanded(child: Column(children: [Text(t(l), style: const TextStyle(color: Color(0xFFF3DFC0))), Text('$v', style: tt.displaySmall!.copyWith(color: Colors.white, fontSize: 44))])),
             ])),
+            if (b['photo'] != null) Picture('/attachment/${b['photo']}/file', label: '${t('Bus')} ${b['number']}'),
             Panel(child: Column(children: [
               Row(children: [Expanded(child: Text(t('Bus status'), style: const TextStyle(color: C.muted))), Status(b['tracking'])]),
               Pair(t('Vehicle number'), '${b['registration']}'), Pair(t('Pickup'), tn(b['pickup'])), Pair(t('Parking'), '${b['parking'] ?? ''}'), Pair(t('Departure'), dayTime(b['departs_at'])),
@@ -212,6 +214,7 @@ class _FindHotelState extends State<FindHotel> {
             Panel(color: C.maroon, child: Row(children: [
               for (final (l, v) in [('Room', h['room']), ('Floor', h['floor'] == 0 ? t('Ground') : h['floor'])]) Expanded(child: Column(children: [Text(t(l), style: const TextStyle(color: Color(0xFFF3DFC0))), FittedBox(child: Text('$v', style: tt.displaySmall!.copyWith(color: Colors.white)))])),
             ])),
+            if (h['photo'] != null) Picture('/attachment/${h['photo']}/file', label: '${h['name']}'),
             Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${h['name']}', style: tt.titleLarge),
               Text('${h['address'] ?? ''}'),

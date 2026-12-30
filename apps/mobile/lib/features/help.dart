@@ -1,3 +1,4 @@
+import 'package:share_plus/share_plus.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,7 @@ import '../core/i18n.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
+import 'files.dart';
 import 'booking.dart';
 import 'cards.dart';
 import 'onboarding.dart';
@@ -82,7 +84,7 @@ class NoticesTab extends ConsumerWidget {
           Card(clipBehavior: Clip.antiAlias, color: n['read_at'] == null ? const Color(0xFFFFF3E6) : null, child: ExpansionTile(shape: const Border(), initiallyExpanded: n['needs_ack'] == true && n['ack_at'] == null, onExpansionChanged: (o) { if (o && n['read_at'] == null) mark(n, 'read'); },
             leading: Icon(n['priority'] == 'emergency' || n['priority'] == 'urgent' ? Icons.warning_amber_rounded : n['pinned'] == true ? Icons.push_pin_outlined : Icons.campaign_outlined, color: n['priority'] == 'emergency' || n['priority'] == 'urgent' ? C.error : C.maroon),
             title: Text(tr(n, 'title'), style: Theme.of(context).textTheme.titleMedium!.copyWith(fontWeight: n['read_at'] == null ? FontWeight.w600 : FontWeight.w500)), subtitle: Text(dayTime(n['sent_at'])), childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14), expandedCrossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr(n, 'body'), style: const TextStyle(height: 1.5)),
+              Text(tr(n, 'body'), style: const TextStyle(height: 1.5)), FileList(((n['files'] as List?) ?? const []).cast<Json>()),
               Row(children: [SpeakButton('${tr(n, 'title')}. ${tr(n, 'body')}'), if (n['needs_ack'] == true) n['ack_at'] == null ? FilledButton(onPressed: () => mark(n, 'ack'), child: Text(t('I have read this'))) : Text(t('Confirmed'), style: const TextStyle(color: C.success, fontWeight: FontWeight.w600))]),
             ])),
       ]);
@@ -156,7 +158,7 @@ Future<Json?> formSheet(BuildContext context, String title, List<(String, String
 class GalleryPage extends StatelessWidget {
   const GalleryPage({super.key});
   @override
-  Widget build(BuildContext context) => Screen(t('Gallery'), Data('/public/gallery', (_, d) => Body([if ((d as List).isEmpty) Empty(Icons.photo_library_outlined, t('No photos yet')), for (final g in d.cast<Json>()) Panel(padding: EdgeInsets.zero, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Scene(g['motif'], height: 180), Padding(padding: const EdgeInsets.all(12), child: Text('${g['caption'] ?? g['album']}', style: Theme.of(context).textTheme.titleMedium))]))])));
+  Widget build(BuildContext context) => Screen(t('Gallery'), Data('/public/gallery', (_, d) => Body([if ((d as List).isEmpty) Empty(Icons.photo_library_outlined, t('No photos yet')), for (final g in d.cast<Json>()) Panel(padding: EdgeInsets.zero, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (g['has_file'] == true && g['media_type'] == 'image') Picture('/public/gallery/${g['id']}/file', label: '${g['caption'] ?? g['album']}', instead: Scene(g['motif'], height: 180)) else Scene(g['motif'], height: 180), Padding(padding: const EdgeInsets.all(12), child: Text('${g['caption'] ?? g['album']}', style: Theme.of(context).textTheme.titleMedium)), if (g['has_file'] == true && g['media_type'] == 'video') Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: Consumer(builder: (context, ref, _) => OutlinedButton.icon(onPressed: () => openAny(context, ref, '/public/gallery/${g['id']}/file', '${g['id']}', 'video/mp4'), icon: const Icon(Icons.play_circle_outline_rounded), label: Text(t('Play video')))))]))])));
 }
 
 const packing = ['Photo identity card', 'Yatri card', 'Medicines for all days', 'Doctor prescription', 'Warm clothes', 'Comfortable shoes', 'Water bottle', 'Bedsheet for the train', 'Torch', 'Phone charger', 'Some cash', 'Plate, bowl and spoon'];
@@ -250,6 +252,7 @@ class ProfileTab extends ConsumerWidget {
       Card(clipBehavior: Clip.antiAlias, child: SwitchListTile(value: s.senior, onChanged: (v) => ref.read(settingsProvider.notifier).set(senior: v), title: Text(t('Senior Citizen Mode')), subtitle: Text(t('Large letters, simple home, read aloud')))),
       Card(clipBehavior: Clip.antiAlias, child: Column(children: [
         if (ses.role == Role.yatri) ...[link(Icons.receipt_long_outlined, 'My bookings', () => context.push('/bookings')), link(Icons.groups_outlined, 'Saved family', () => context.push('/family'))],
+        link(Icons.share_outlined, 'Invite family and friends', () => SharePlus.instance.share(ShareParams(text: '${orgName()}\n${t('Travel together in seva and devotion')}'))),
         link(Icons.support_agent_rounded, 'Help', () => context.push('/help')), link(Icons.privacy_tip_outlined, 'Privacy policy', () => context.push('/privacy')), link(Icons.notifications_active_outlined, 'Turn on notifications', () async { final ok = await Notices.ask(); if (context.mounted) snack(context, t(ok ? 'Notifications are on' : 'Notifications are off. Turn them on in phone settings.')); }),
         if (ses.role == Role.yatri) link(Icons.person_remove_outlined, 'Ask to delete my account', () async { if (await confirm(context, t('Ask to delete my account'), t('The office will contact you before anything is deleted.'), t('Send request'), danger: true) && context.mounted) await act(context, () => ref.read(apiProvider).post('/my/tickets', {'kind': 'account_deletion', 'subject': 'Account deletion request', 'body': ''}), done: t('Request sent to the office')); }),
       ])),

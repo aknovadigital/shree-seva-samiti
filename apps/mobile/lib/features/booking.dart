@@ -8,6 +8,7 @@ import '../core/i18n.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
+import 'files.dart';
 import 'photo.dart';
 
 const berths = {'any': 'Any berth', 'lower': 'Lower berth', 'middle': 'Middle berth', 'upper': 'Upper berth', 'side_lower': 'Side lower berth', 'side_upper': 'Side upper berth'};
@@ -217,7 +218,7 @@ class BookingPage extends ConsumerWidget {
         for (final p in pax) Panel(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(constraints: const BoxConstraints(minWidth: 44), padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: C.sand, borderRadius: BorderRadius.circular(8)), child: Text('${p['yatri_seq']}', textAlign: TextAlign.center, style: tt.titleMedium!.copyWith(color: C.maroon))), const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${p['full_name']}', style: tt.titleMedium), Text('${p['age']} ${t('years')}, ${t(nice(p['gender']))}${p['coach'] == null ? '' : '  •  ${p['coach']}-${p['berth']} ${p['berth_type']}'}', style: const TextStyle(color: C.muted)), if (!wait && p['due_paise'] != null && (!staff || s.can('payment.view'))) Text('${t('Paid')} ${money(p['paid_paise'])}${(p['balance_paise'] as int) > 0 ? '  •  ${t('Pending')} ${money(p['balance_paise'])}' : ''}', style: TextStyle(color: (p['balance_paise'] as int) > 0 ? C.warning : C.success, fontWeight: FontWeight.w600)), if (p['status'] != 'active') Padding(padding: const EdgeInsets.only(top: 6), child: Status(p['status'])), for (final r in reqs.where((r) => r['passenger_id'] == p['id'] && r['status'] == 'pending')) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${t(nice(r['kind']))}: ${t('waiting for the office')}', style: const TextStyle(color: C.warning)))])),
-          if (!staff && open && p['status'] == 'active') PopupMenuButton<String>(tooltip: t('More'), onSelected: (k) => k == 'photo' ? changePhoto(context, ref, p, after: reload) : ask(p, k), itemBuilder: (_) => [PopupMenuItem(value: 'photo', child: Text(t(p['photo_at'] == null ? 'Add photo' : 'Change photo'))), PopupMenuItem(value: 'correction', child: Text(t('Ask for a correction'))), PopupMenuItem(value: 'cancellation', child: Text(t('Ask to cancel')))]),
+          if (!staff && open && p['status'] == 'active') PopupMenuButton<String>(tooltip: t('More'), onSelected: (k) => k == 'photo' ? changePhoto(context, ref, p, after: reload) : k == 'document' ? addDocument(context, ref, p) : ask(p, k), itemBuilder: (_) => [PopupMenuItem(value: 'photo', child: Text(t(p['photo_at'] == null ? 'Add photo' : 'Change photo'))), PopupMenuItem(value: 'document', child: Text(t('Add identity document'))), PopupMenuItem(value: 'correction', child: Text(t('Ask for a correction'))), PopupMenuItem(value: 'cancellation', child: Text(t('Ask to cancel')))]),
         ])),
         if (pays.isNotEmpty) Panel(title: t('Receipts'), child: Column(children: [for (final p in pays) ListTile(contentPadding: EdgeInsets.zero, title: Text(money(p['amount_paise']), style: tt.titleMedium), subtitle: Text('${dayTime(p['paid_at'])}, ${t(nice(p['method']))}'), trailing: p['receipt_no'] == null ? Status(p['status']) : TextButton(onPressed: () => openPdf(context, ref, '/payments/${p['id']}/receipt', '${p['receipt_no']}.pdf'), child: Text(t('Receipt'))))])),
         if (refunds.isNotEmpty) Panel(title: t('Refunds'), child: Column(children: [for (final r in refunds) ListTile(contentPadding: EdgeInsets.zero, title: Text(money(r['amount_paise']), style: tt.titleMedium), subtitle: Text('${r['reason'] ?? ''}'), trailing: Status(r['status']))])),
@@ -225,6 +226,15 @@ class BookingPage extends ConsumerWidget {
       ]);
     }));
   }
+}
+
+Future<void> addDocument(BuildContext context, WidgetRef ref, Json p) async {
+  final have = <Json>[];
+  await act(context, () async => have.addAll(((await ref.read(apiProvider).get('/passengers/${p['id']}/documents')) as List).cast<Json>()));
+  if (!context.mounted) return;
+  final b = await pickPaper(context, '${t('Identity document')}: ${p['full_name']}', note: '${have.isEmpty ? '' : '${t('Already added')}: ${have.length}. '}${t('Any identity card is fine. Aadhaar is not needed. Only allowed office staff can open it.')}');
+  if (b == null || !context.mounted) return;
+  await act(context, () => ref.read(apiProvider).upload('/passengers/${p['id']}/documents', b, 'document.jpg'), done: t('Document sent safely'));
 }
 
 Future<void> addPayment(BuildContext context, WidgetRef ref, Json b, Future<void> Function() reload) async {

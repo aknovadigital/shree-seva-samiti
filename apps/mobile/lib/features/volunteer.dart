@@ -9,6 +9,7 @@ import '../core/scan.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
+import 'files.dart';
 import 'help.dart';
 
 const packPath = '/volunteer/pack';
@@ -89,14 +90,19 @@ class DutyTab extends ConsumerWidget {
           if (duties.isEmpty) Empty(Icons.volunteer_activism_outlined, t('No duty given yet')),
           for (final x in duties) Panel(title: x['coach'] != null ? '${t('Coach')} ${x['coach']}' : x['bus'] != null ? '${t('Bus')} ${x['bus']}, ${tn(x['destination'])}' : '${x['hotel'] ?? t(nice(x['duty']))}', trailing: Status(x['status']), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${t('Day')} ${x['from_day']}${x['to_day'] != x['from_day'] ? ' - ${x['to_day']}' : ''}${x['registration'] == null ? '' : '  •  ${x['registration']}'}${x['parking'] == null ? '' : '  •  ${x['parking']}'}'),
+            if (x['status'] == 'assigned' && x['trip_id'] != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(icon: const Icon(Icons.car_crash_outlined, color: C.error), label: Text(t('Report bus breakdown'), style: const TextStyle(color: C.error)), onPressed: () async { final n = await askText(context, t('Has this bus broken down?'), t('What happened'), t('Report')); if (n != null && context.mounted) await act(context, () => ref.read(apiProvider).post('/trips/${x['trip_id']}/breakdown', {'note': n}), done: t('The control room and the people on this bus have been told')); })),
             if (x['status'] == 'assigned') Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () async { if (await confirm(context, t('Is this duty finished?'), t('You cannot undo this yourself.'), t('Finish duty')) && context.mounted) await act(context, () async { await ref.read(apiProvider).post('/duties/${x['id']}/complete'); await ref.read(dataProvider(packPath).notifier).refresh(); }, done: t('Saved')); }, child: Text(t('Finish duty')))),
           ])),
           if (can('expense.create')) BigButton(Icons.receipt_outlined, t('Add an expense'), () async {
-            final r = await formSheet(context, t('Add an expense'), [('amount', '${t('Amount')} (₹)', 1, true), ('category', t('Type, for example food or auto'), 1, true), ('description', t('Details'), 2, true)]);
+            final r = await formSheet(context, t('Add an expense'), [('amount', '${t('Amount')} (₹)', 1, true), ('category', t('Type, for example food or auto'), 1, true), ('description', t('Details'), 2, true)], toggle: ('paid_from', {'own': t('My own money'), 'advance': t('Cash given to me')}));
             if (r == null || !context.mounted) return;
             final amt = ((double.tryParse('${r['amount']}'.replaceAll(',', '')) ?? 0) * 100).round();
             if (amt <= 0) return snack(context, t('Enter an amount'), bad: true);
-            await act(context, () => ref.read(apiProvider).post('/my/expenses', {'yatra_id': (ref.read(dataProvider('/live')).value?.data as Json?)?['yatra']?['id'], 'amount_paise': amt, 'category': r['category'], 'description': r['description'], 'method': 'cash', 'spent_on': DateTime.now().toIso8601String().substring(0, 10)}), done: t('Sent for approval'));
+            String? id;
+            await act(context, () async => id = ((await ref.read(apiProvider).post('/my/expenses', {'paid_from': r['paid_from'], 'yatra_id': (ref.read(dataProvider('/live')).value?.data as Json?)?['yatra']?['id'], 'amount_paise': amt, 'category': r['category'], 'description': r['description'], 'method': 'cash', 'spent_on': DateTime.now().toIso8601String().substring(0, 10)})) as Json)['id'] as String?, done: t('Sent for approval'));
+            if (id == null || !context.mounted) return;
+            final bill = await pickPaper(context, t('Add a photo of the bill'));
+            if (bill != null && context.mounted) await act(context, () => ref.read(apiProvider).upload('/attachments/expense/$id', bill, 'bill.jpg'), done: t('Bill added'));
           }),
         ]);
       })),

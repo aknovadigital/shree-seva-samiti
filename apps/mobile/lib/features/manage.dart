@@ -121,6 +121,13 @@ class EmergenciesPage extends ConsumerWidget {
       if ((d['rows'] as List).isEmpty) Empty(Icons.verified_user_outlined, t('No emergencies')),
       for (final e in (d['rows'] as List).cast<Json>()) EmergencyTile({...e, 'passenger': e['full_name'] ?? e['passenger']}, actions: [
         if (e['phone'] != null) OutlinedButton.icon(onPressed: () => call(context, e['phone']), icon: const Icon(Icons.call_rounded), label: Text(t('Call'))),
+        if (can('emergency.assign') && e['status'] != 'resolved') OutlinedButton.icon(icon: const Icon(Icons.person_add_alt_1_outlined), label: Text(t('Send a volunteer')), onPressed: () async {
+          final people = <Json>[];
+          await act(context, () async => people.addAll(((await ref.read(apiProvider).get('/refs/volunteer_people')) as List).cast<Json>()));
+          if (people.isEmpty || !context.mounted) return;
+          final who = await showModalBottomSheet<String>(context: context, isScrollControlled: true, builder: (x) => SafeArea(child: SizedBox(height: MediaQuery.sizeOf(x).height * .7, child: ListView(children: [Padding(padding: const EdgeInsets.all(16), child: Text(t('Send a volunteer'), style: Theme.of(x).textTheme.titleLarge)), for (final p in people) ListTile(minTileHeight: 52, title: Text('${p['label']}'), onTap: () => Navigator.pop(x, '${p['value']}'))]))));
+          if (who != null && context.mounted) await act(context, () async { await ref.read(apiProvider).patch('/emergency/${e['id']}', {'assigned_to': who}); await ref.read(dataProvider(path).notifier).refresh(); }, done: t('Saved'));
+        }),
         if (can('emergency.edit') && e['status'] != 'resolved') FilledButton(onPressed: () async {
           final open = e['status'] == 'open', note = open ? '' : await askText(context, t('Is this fully solved?'), t('What was done'), t('Mark as solved'));
           if (note != null && context.mounted) await act(context, () async { await ref.read(apiProvider).patch('/emergency/${e['id']}', {'status': open ? 'acknowledged' : 'resolved', if (!open) 'note': note}); await ref.read(dataProvider(path).notifier).refresh(); }, done: t('Saved'));
