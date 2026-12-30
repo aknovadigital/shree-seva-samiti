@@ -1,4 +1,6 @@
 # Working notes for this repository
+- Branch `website`: yatri website `apps/yatri-web` at `/`, admin panel at `/admin`. The owner stopped the mobile app and Render on 30 December 2026; both stay untouched on `main`. Do not push website work to `main` (Render deploys from it). Next: remove a finished yatra after a checked backup, then Cloudflare (paid plan only after the owner approves).
+- Website: every phrase goes through `t('…')` (or `tx('…')` for lists) and needs Gujarati and Hindi in `src/lib/phrases.ts`; the build checks this. Unfinished forms live in localStorage, their photos in IndexedDB. Public photos are in `website_photos`, which must not get a foreign key to yatras (clearing practice data would delete them).
 - Organisation name is only *Shree Seva Samiti* / *श्री सेवा समिति* / *શ્રી સેવા સમિતિ*. No other branding anywhere.
 - Prototype. Never connect real payments, WhatsApp, SMS or emergency services. Never deploy to production before the owner approves. Demo login must stay impossible when `APP_ENV=production`.
 - Server: Node 22, Hono, PostgreSQL (built-in PGlite, or `DATABASE_URL`). Port 8787. Also serves the built admin panel. Migrations in `supabase/migrations` run by file name at start.

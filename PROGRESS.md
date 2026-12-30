@@ -1,11 +1,11 @@
 # Progress
 ## Now
-All prototype modules are built. The APK builds, and the online setup was rehearsed from a fresh copy of this repository. Waiting for the owner to put the demo online and test on real phones. See `docs/testing/verification-report.md`.
+Branch `website`: the yatri website is built and tested with the admin panel (registration, photos, identity documents, terms, correction, approval, payment with screenshot, Yatri card, help, photos managed by the Super Admin). It has no online address yet. The mobile app and Render are stopped and stay on `main`.
 
 ## Next
-1. Owner: put the demo online (`docs/deployment/online-demo.md`), then try the app on phones.
-2. Owner: give the sticker size and confirm minor and child prices.
-3. Fix what the phone test shows.
+1. Button to remove a finished yatra, only after its backup was downloaded and checked.
+2. Move everything to Cloudflare (owner approves the monthly cost first), then real login codes by SMS.
+3. Owner: write the terms of each yatra, give the sticker size, confirm minor and child prices.
 4. The *Pending* rows of `FEATURES.md`.
 5. After the owner approves the prototype: `docs/deployment/production-roadmap.md`.
 

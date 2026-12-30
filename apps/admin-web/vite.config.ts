@@ -1,2 +1,2 @@
 import { defineConfig } from 'vite'; import react from '@vitejs/plugin-react'; import tailwind from '@tailwindcss/vite'; import path from 'node:path';
-export default defineConfig({ plugins: [react(), tailwind()], resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } }, server: { proxy: { '/api': 'http://localhost:8787', '/assets-demo': 'http://localhost:8787' } }, build: { chunkSizeWarningLimit: 1500 } });
+export default defineConfig({ base: '/admin/', plugins: [react(), tailwind()], resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } }, server: { proxy: { '/api': 'http://localhost:8787', '/assets-demo': 'http://localhost:8787' } }, build: { chunkSizeWarningLimit: 1500 } });

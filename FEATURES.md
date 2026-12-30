@@ -19,7 +19,21 @@
 | Empty start: no yatra until the admin makes one; app form and payment show live in the admin panel | Tested |
 | Ages: under 5 child, 5 to 9 minor, 10 and above full | Tested |
 
-## Phone app
+## Yatri website
+| Item | Status |
+|---|---|
+| Home, yatra page, prices, route, cancellation charges, three languages, large letters | Ready |
+| Login with mobile number (practice code only, no SMS) | Ready |
+| Family form with photo and identity document for each person, saved on the phone until it is sent | Ready |
+| Terms and cancellation charges accepted; the accepted text is kept with the form | Ready |
+| Office asks for a correction, family corrects and sends again, office approves | Ready |
+| Payment by UPI or bank with transaction number and screenshot; accountant accepts or refuses with a reason | Ready |
+| Waiting list, Yatri card with QR code, receipts, form PDF, help | Ready |
+| Super Admin adds photos: main photo, our work, each yatra, past yatras | Ready |
+| Remove a finished yatra after a checked backup | Pending |
+| Online on Cloudflare | Pending |
+
+## Phone app (stopped, kept on `main`)
 | Feature | Status |
 |---|---|
 | Languages, Senior Citizen Mode, guest, demo login, home for each stage | Tested |

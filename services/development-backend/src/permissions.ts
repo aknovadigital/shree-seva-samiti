@@ -3,7 +3,7 @@ const MODULES: Record<string, string> = {
   yatra: 'view create edit publish export backup', booking: 'view create edit approve cancel export print', passenger: 'view edit export', medical: 'view edit', document: 'view create',
   payment: 'view create approve cancel transfer export print', refund: 'view create approve refund export', railway: 'view edit assign publish export', hotel: 'view edit assign publish export', bus: 'view edit assign publish export',
   food: 'view edit export', volunteer: 'view assign export', attendance: 'view create edit export', card: 'view print', announcement: 'view create publish export', emergency: 'view edit assign export', support: 'view edit export',
-  vendor: 'view edit sensitive export', expense: 'view create approve export', report: 'view export', gallery: 'view edit export', staff: 'view edit export', audit: 'view export', settings: 'view edit sensitive', demo: 'view edit',
+  vendor: 'view edit sensitive export', expense: 'view create approve export', report: 'view export', gallery: 'view edit export', website: 'view edit', staff: 'view edit export', audit: 'view export', settings: 'view edit sensitive', demo: 'view edit',
 };
 export const allPermissions = Object.entries(MODULES).flatMap(([m, a]) => A(m, a));
 const all = (...m: string[]) => m.flatMap(x => A(x, MODULES[x]));
@@ -11,7 +11,7 @@ const view = (...m: string[]) => m.map(x => `${x}.view`);
 const field = ['attendance.create', 'expense.create'];
 export const ROLES: Record<string, { name: string; permissions: string[] }> = {
   super_admin: { name: 'Super Admin', permissions: allPermissions },
-  org_admin: { name: 'Organisation Admin', permissions: allPermissions.filter(p => !['settings.sensitive', 'yatra.backup'].includes(p)) },
+  org_admin: { name: 'Organisation Admin', permissions: allPermissions.filter(p => !['settings.sensitive', 'yatra.backup', 'website.view', 'website.edit'].includes(p)) },
   yatra_manager: { name: 'Yatra Manager', permissions: [...all('yatra', 'booking', 'passenger', 'medical', 'railway', 'hotel', 'bus', 'food', 'volunteer', 'attendance', 'card', 'announcement', 'emergency', 'support', 'report', 'gallery', 'demo'), ...view('payment', 'expense', 'vendor', 'document', 'refund'), 'payment.print', 'expense.create'] },
   booking_staff: { name: 'Booking Staff', permissions: [...A('booking', 'view create edit approve cancel print export'), 'passenger.view', 'passenger.edit', 'payment.view', 'payment.create', 'payment.print', 'refund.create', 'yatra.view', 'card.view', 'card.print', 'support.view', 'support.edit', 'document.view', 'document.create'] },
   accountant: { name: 'Accountant', permissions: [...all('payment', 'refund', 'vendor', 'expense', 'report'), 'booking.view', 'yatra.view'] },

@@ -4,16 +4,17 @@
   "version": "0.1.0",
   "type": "module",
   "engines": { "node": ">=22" },
-  "workspaces": ["apps/admin-web", "services/development-backend"],
+  "workspaces": ["apps/admin-web", "apps/yatri-web", "services/development-backend"],
   "scripts": {
     "start": "npm run build:admin && npm run backend",
     "backend": "npm run start -w services/development-backend",
     "admin": "npm run dev -w apps/admin-web",
-    "build:admin": "npm run build -w apps/admin-web",
+    "website": "npm run dev -w apps/yatri-web",
+    "build:admin": "npm run build -w apps/admin-web && npm run build -w apps/yatri-web",
     "demo:init": "npm run seed -w services/development-backend",
     "demo:reset": "npm run seed -w services/development-backend -- --reset",
     "apk": "node scripts/build-apk.mjs",
     "test": "npm test -w services/development-backend",
-    "test:e2e": "node scripts/e2e.mjs && node scripts/e2e-empty.mjs"
+    "test:e2e": "node scripts/e2e.mjs && node scripts/e2e-empty.mjs && node scripts/e2e-website.mjs"
   }
 }

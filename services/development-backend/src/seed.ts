@@ -246,7 +246,7 @@ const SCOPES: Record<string, string[]> = {
   bookings: BOOKING,
 };
 export async function resetDemo(db: Db, scope: string, by: string) {
-  const cols = async (q: Q, t: string) => (await q.query(`select column_name c from information_schema.columns where table_schema='public' and table_name=$1 and is_generated='NEVER' order by ordinal_position`, [t])).map(r => `"${r.c}"`).join(',');
+  const cols = async (q: Q, t: string) => (await q.query(`select column_name c from information_schema.columns p where table_schema='public' and table_name=$1 and is_generated='NEVER' and exists (select 1 from information_schema.columns b where b.table_schema='demo_base' and b.table_name=p.table_name and b.column_name=p.column_name) order by ordinal_position`, [t])).map(r => `"${r.c}"`).join(',');
   await db.tx(async q => {
     await q.exec(`set local app.demo_reset='on'`);
     if (scope === 'all' || scope === 'bookings') {

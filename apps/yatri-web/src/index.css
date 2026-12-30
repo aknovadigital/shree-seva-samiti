@@ -1,0 +1,22 @@
+@import "tailwindcss";
+@theme { --font-sans: "Inter Variable", "Noto Sans Gujarati", "Noto Sans Devanagari", sans-serif; --font-display: "Poppins", "Noto Sans Gujarati", "Noto Sans Devanagari", sans-serif;
+  --color-paper: #FFF9F0; --color-ink: #2A1C18; --color-soft: #6E5C54; --color-maroon: #701C2B; --color-deep: #5A1522; --color-saffron: #E87520; --color-rust: #A94A08; --color-gold: #C89B4A; --color-rule: #E6D3B8; --color-tint: #FBEAD9; --color-good: #14743F; --color-bad: #B3261E; }
+html { font-size: 17px; } html.big { font-size: 21px; }
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); line-height: 1.55; font-variant-numeric: tabular-nums; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.25; text-wrap: balance; }
+button:not(:disabled), a, select, summary, label:has(input[type=radio], input[type=checkbox], input[type=file]) { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--color-saffron); outline-offset: 2px; }
+/* The route: a line with a stop for every place. Also used for the steps of the form and its approval. */
+.route { display: grid; } .route > li { position: relative; padding: 0 0 1.1rem 2rem; } .route > li:last-child { padding-bottom: 0; }
+.route > li::before { content: ""; position: absolute; left: .3rem; top: .4rem; width: .85rem; height: .85rem; border-radius: 99px; border: 3px solid currentColor; background: var(--stop, var(--color-paper)); z-index: 1; }
+.route > li::after { content: ""; position: absolute; left: calc(.725rem - 1.5px); top: .6rem; bottom: -.4rem; width: 3px; background: currentColor; }
+.route > li:last-child::after { display: none; } .route > li.here::before { background: var(--color-saffron); }
+.route > li.todo::before, .route > li.todo::after { opacity: .35; }
+.steps { display: flex; } .steps > li { flex: 1; position: relative; padding-top: 1.5rem; text-align: center; font-size: .82rem; line-height: 1.25; }
+.steps > li::before { content: ""; position: absolute; top: .2rem; left: 50%; translate: -50%; width: .95rem; height: .95rem; border-radius: 99px; border: 3px solid var(--color-maroon); background: var(--color-paper); z-index: 1; }
+.steps > li + li::after { content: ""; position: absolute; top: calc(.675rem - 1.5px); right: 50%; width: 100%; height: 3px; background: var(--color-maroon); }
+.steps > li.done::before { background: var(--color-maroon); } .steps > li.here { font-weight: 600; } .steps > li.here::before { background: var(--color-saffron); }
+.steps > li.todo { color: var(--color-soft); } .steps > li.todo::before { border-color: var(--color-rule); } .steps > li.todo::after { background: var(--color-rule); }
+/* The filled form looks like the paper form. */
+.sheet { background: #fff; border: 1px solid var(--color-rule); border-top: 6px solid var(--color-maroon); } .sheet dl > div { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid var(--color-rule); } .sheet dt { color: var(--color-soft); } .sheet dd { font-weight: 500; text-align: right; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

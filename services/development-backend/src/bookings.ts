@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Db, Q, Row } from './db.ts';
 import { insertMany } from './db.ts';
-import { type Actor, audit, bad, can, emit, Fail, need, one } from './core.ts';
+import { type Actor, audit, bad, can, emit, Fail, need, one, missing } from './core.ts';
 import crypto from 'node:crypto';
 
 export const newToken = () => 'SSS1.' + crypto.randomBytes(18).toString('base64url');
@@ -12,7 +12,7 @@ export const paxSchema = z.object({
   needs_assistance: z.boolean().optional(), medical_note: str.optional().nullable(), id_doc_type: str.optional().nullable(), id_doc_ref: str.optional().nullable(), diet: str.optional(), berth_pref: str.optional(), room_pref: str.optional().nullable(), source_profile_id: z.string().uuid().optional().nullable() });
 export const bookingSchema = z.object({
   yatra_id: z.string().uuid(), category_id: z.string().uuid(), station_id: z.string().uuid(), contact_name: str.min(2, 'Enter the main contact'), phone: str.min(6, 'Enter a phone number'), address: str.optional(), city: str.optional(), state: str.optional(),
-  source: z.enum(['android', 'office', 'telephone', 'whatsapp', 'volunteer', 'reference', 'other']).default('office'), form_no: str.optional().nullable(), reference_person: str.optional().nullable(), notes: str.optional().nullable(),
+  source: z.enum(['website', 'android', 'office', 'telephone', 'whatsapp', 'volunteer', 'reference', 'other']).default('office'), form_no: str.optional().nullable(), reference_person: str.optional().nullable(), notes: str.optional().nullable(),
   discount_paise: z.number().int().min(0).default(0), passengers: z.array(paxSchema).min(1, 'Add at least one passenger').max(20), waitlist: z.boolean().default(false), save_family: z.boolean().default(false), idempotency_key: str.min(8), accept_terms: z.boolean().optional() });
 
 const ageOn = (dob: string, on: string) => { const [a, b] = [dob, on].map(d => d.split('-').map(Number)); return b[0] - a[0] - (b[1] < a[1] || (b[1] === a[1] && b[2] < a[2]) ? 1 : 0); };
@@ -41,8 +41,10 @@ async function addPax(q: Q, b: Row, y: Row, cat: Row, list: z.infer<typeof paxSc
   return rows;
 }
 
+/** The words a yatri accepted are kept with the form, because the office may change them later. */
+const termsOf = (y: Row) => [y.terms, ...(y.cancellation_rules ?? []).map((r: Row) => `Cancel ${r.days_before} days or more before departure: ${r.percent}% charge`)].filter(Boolean).join('\n');
 export async function createBooking(db: Db, a: Actor, raw: unknown) {
-  const d = bookingSchema.parse(raw); if (!can(a, 'booking.create')) { d.source = 'android'; d.discount_paise = 0; if (!d.accept_terms) throw bad('Please accept the terms'); }
+  const d = bookingSchema.parse(raw); if (!can(a, 'booking.create')) { if (d.source !== 'website') d.source = 'android'; d.discount_paise = 0; if (!d.accept_terms) throw bad('Please accept the terms'); }
   const r = await db.tx(async q => {
     // The key is claimed first, so a double tap or retry returns the first booking instead of making another.
     const mine = await q.query(`insert into idempotency_keys(key,profile_id,response) values ($1,$2,'{}') on conflict do nothing returning key`, [`${a.id}:${d.idempotency_key}`, a.id]);
@@ -58,6 +60,7 @@ export async function createBooking(db: Db, a: Actor, raw: unknown) {
       [prefix, yr, y.id, cat.id, d.station_id, d.form_no || null, d.source, d.reference_person || null, d.contact_name, d.phone, d.address ?? null, d.city ?? null, d.state ?? null, st, d.notes ?? null, a.id]);
     const pax = await addPax(q, b, y, cat, d.passengers, 1, a);
     await q.query('insert into booking_status_history(booking_id,to_status,note,by_id) values ($1,$2,$3,$4)', [b.id, st, 'Booking created', a.id]);
+    if (d.accept_terms) await q.query('update bookings set terms_accepted_at=now(), terms_text=$2 where id=$1', [b.id, termsOf(y)]);
     if (!a.staff) await q.query(`insert into booking_access(booking_id,profile_id,access) values ($1,$2,'owner')`, [b.id, a.id]);
     if (d.discount_paise) await q.query(`insert into booking_adjustments(booking_id,kind,amount_paise,reason,approved_by) values ($1,'discount',$2,'Discount at booking',$3)`, [b.id, d.discount_paise, a.id]);
     if (st === 'waiting_list') await q.query(`insert into waiting_list(booking_id,yatra_id,category_id,number,seats) values ($1,$2,$3,(select coalesce(max(number),0)+1 from waiting_list where yatra_id=$2),$4)`, [b.id, y.id, cat.id, berths(y, d.passengers)]);
@@ -115,13 +118,14 @@ const LIVE = `(select id from allocation_versions where status in ('published','
 const free = async (q: Q, id: string) => { for (const t of ['train_allocations', 'room_allocations', 'bus_allocations']) await q.query(`delete from ${t} where passenger_id=$1 and version_id in ${LIVE}`, [id]); };
 
 export async function editBooking(db: Db, a: Actor, id: string, act: string, d: any) {
-  need(a, act === 'approve' ? 'booking.approve' : 'booking.edit');
+  need(a, ['approve', 'ask-correction'].includes(act) ? 'booking.approve' : 'booking.edit');
   const res = await db.tx(async q => {
     const b = await one(q, 'select * from bookings where id=$1 for update', [id], 'Booking'), y = await one(q, 'select * from yatras where id=$1', [b.yatra_id]); let out: any = { ok: true };
     const active = () => q.query(`select * from booking_passengers where booking_id=$1 and status='active' order by seq`, [id]);
     if (['cancelled', 'completed'].includes(b.status) && act !== 'update') throw bad(`A ${b.status} booking cannot be changed`);
     if (act === 'update') { const f = z.object({ contact_name: str.min(2), phone: str.min(6), address: str.nullable(), city: str.nullable(), state: str.nullable(), form_no: str.nullable(), reference_person: str.nullable(), notes: str.nullable(), station_id: z.string().uuid() }).partial().parse(d), k = Object.keys(f); if (k.length) await q.query(`update bookings set ${k.map((c, i) => `${c}=$${i + 2}`).join(',')} where id=$1`, [id, ...Object.values(f)]); }
-    else if (act === 'approve') { if (b.status === 'waiting_list') throw bad('Promote this booking from the waiting list'); await status(q, a, id, (await active()).length && b.status === 'partially_cancelled' ? 'partially_cancelled' : 'confirmed', d?.note ?? 'Approved'); }
+    else if (act === 'approve') { if (b.status === 'waiting_list') throw bad('Promote this booking from the waiting list'); await status(q, a, id, (await active()).length && b.status === 'partially_cancelled' ? 'partially_cancelled' : 'confirmed', d?.note ?? 'Approved'); await q.query('update bookings set correction_note=null where id=$1', [id]); }
+    else if (act === 'ask-correction') { if (b.status !== 'pending_verification') throw bad('Corrections can be asked only before the form is approved'); const note = String(d?.note ?? '').trim().slice(0, 500); if (note.length < 3) throw bad('Write what the yatri has to correct'); await q.query('update bookings set correction_note=$2, corrected_at=null where id=$1', [id, note]); }
     else if (act === 'add-passengers') { const list = z.array(paxSchema).min(1).parse(d.passengers); if (b.status !== 'waiting_list') await q.query('select app.claim_seats($1,$2,$3)', [b.category_id, berths(y, list), a.id]); else await q.query('update waiting_list set seats=seats+$2 where booking_id=$1', [id, berths(y, list)]); const m = (await one(q, 'select coalesce(max(seq),0) m from booking_passengers where booking_id=$1', [id])).m; await addPax(q, b, y, await one(q, 'select * from travel_categories where id=$1', [b.category_id]), list, m + 1, a); }
     else if (act === 'change-category') { const c = await one(q, 'select * from travel_categories where id=$1 and yatra_id=$2', [d.category_id, b.yatra_id], 'Category'), pax = await active(); if (c.id === b.category_id) return out; if (b.status !== 'waiting_list') await q.query('select app.claim_seats($1,$2,$3)', [c.id, pax.filter(p => p.ticket === 'full').length, a.id]); else await q.query('update waiting_list set category_id=$2 where booking_id=$1', [id, c.id]); await q.query('update bookings set category_id=$2 where id=$1', [id, c.id]); await q.query(`update booking_passengers set fare_paise=case ticket when 'child' then $2::bigint when 'minor' then $3::bigint else $4::bigint end where booking_id=$1 and status='active'`, [id, c.child_paise, c.minor_paise, c.adult_paise]); await q.query(`delete from train_allocations where passenger_id in (select id from booking_passengers where booking_id=$1) and version_id in ${LIVE}`, [id]); }
     else if (act === 'discount') { need(a, 'payment.approve'); if (!(d.amount_paise > 0) || !d.reason) throw bad('Enter an amount and a reason'); if (d.amount_paise > b.net_paise) throw bad('Discount is more than the booking amount'); await q.query(`insert into booking_adjustments(booking_id,kind,amount_paise,reason,approved_by) values ($1,'discount',$2,$3,$4)`, [id, d.amount_paise, d.reason, a.id]); }
@@ -150,6 +154,20 @@ export async function editPassenger(db: Db, a: Actor, id: string, d: any) {
   await db.tx(async q => { const old = await one(q, `select ${k.join(',')}, booking_id from booking_passengers where id=$1`, [id], 'Passenger'); await q.query(`update booking_passengers set ${k.map((c, i) => `${c}=$${i + 2}`).join(',')} where id=$1`, [id, ...Object.values(f)]); await audit(q, a, 'passenger.edit', 'booking', old.booking_id, { passenger: id, fields: k }); }); emit('bookings');
 }
 
+const OPEN = ['pending_verification', 'waiting_list'];
+/** Until the office approves the form, the family may correct a person. Fare and berth follow a changed date of birth. */
+export async function fixPassenger(db: Db, a: Actor, id: string, raw: any) {
+  const d = paxSchema.pick({ full_name: true, gender: true, phone: true, relation: true, emergency_name: true, emergency_phone: true, needs_assistance: true, diet: true, berth_pref: true }).extend({ dob: str.regex(/^\d{4}-\d\d-\d\d$/, 'Enter the date of birth') }).parse(raw);
+  await db.tx(async q => { const p = await one(q, `select * from booking_passengers where id=$1 and status='active'`, [id], 'Yatri'); if (!await isOwn(q, a, p.booking_id)) throw missing('Yatri');
+    const b = await one(q, 'select * from bookings where id=$1 for update', [p.booking_id]); if (!OPEN.includes(b.status)) throw new Fail(409, 'APPROVED', 'This form is already approved. Ask the office for a correction.');
+    const y = await one(q, 'select * from yatras where id=$1', [b.yatra_id]), age = ageOn(d.dob, y.start_date); if (age < 0 || age > 120) throw bad(`Check the date of birth for ${d.full_name}`);
+    const now = Number(ticketOf(y, age) === 'full') - Number(p.ticket === 'full'); if (b.status === 'waiting_list') { if (now) await q.query('update waiting_list set seats=seats+$2 where booking_id=$1', [b.id, now]); } else if (now > 0) await q.query('select app.claim_seats($1,1,$2)', [b.category_id, a.id]);
+    await q.query('update booking_passengers set full_name=$2, dob=$3, age=$4, gender=$5, phone=$6, relation=$7, emergency_name=$8, emergency_phone=$9, needs_assistance=$10, diet=$11, berth_pref=$12, fare_paise=$13 where id=$1', [id, d.full_name, d.dob, age, d.gender, d.phone || null, d.relation || null, d.emergency_name || null, d.emergency_phone || null, d.needs_assistance ?? false, d.diet || 'regular', d.berth_pref || 'any', fareOf(y, await one(q, 'select * from travel_categories where id=$1', [b.category_id]), age)]);
+    if (now < 0) await q.query(`delete from train_allocations where passenger_id=$1 and version_id in ${LIVE}`, [id]);
+    await q.query('select app.recalc_booking($1)', [b.id]); await audit(q, a, 'passenger.corrected', 'booking', b.id, { passenger: id }); }); emit('bookings', 'dashboard');
+}
+export async function sendCorrections(db: Db, a: Actor, id: string) { if (!await isOwn(db, a, id)) throw missing('Booking'); const r = await db.query('update bookings set correction_note=null, corrected_at=now() where id=$1 and correction_note is not null returning id', [id]); if (r.length) { await audit(db, a, 'booking.corrected', 'booking', id, null); emit('bookings', 'dashboard'); } return { ok: true }; }
+
 export async function promote(db: Db, a: Actor, id: string, days = 5) {
   need(a, 'booking.approve'); await db.tx(async q => { const w = await one(q, `select * from waiting_list where id=$1 and status='waiting' for update`, [id], 'Waiting list entry'); await q.query('select app.claim_seats($1,$2,null)', [w.category_id, w.seats]); await q.query(`update waiting_list set status='promoted', pay_by=now()+make_interval(days=>$2) where id=$1`, [id, days]); await status(q, a, w.booking_id, 'awaiting_payment', `Promoted from waiting list #${w.number}`); await audit(q, a, 'waitlist.promote', 'booking', w.booking_id); }); emit('bookings', 'dashboard');
 }
@@ -174,8 +192,16 @@ export async function recordPayment(db: Db, a: Actor, d: any) {
 export async function decidePayment(db: Db, a: Actor, id: string, act: 'verify' | 'reject' | 'reverse', reason?: string) {
   need(a, act === 'reverse' ? 'payment.cancel' : 'payment.approve'); await db.tx(async q => { const p = await one(q, 'select * from payments where id=$1 for update', [id], 'Payment');
     if (act === 'reverse') { if (p.status !== 'verified') throw bad('Only verified payments can be reversed'); if (!reason) throw bad('Enter a reason'); await q.query(`update payments set status='reversed', reversal_reason=$2 where id=$1`, [id, reason]); await ledger(q, p.yatra_id, `Reversal ${p.ref}`, 'payment_reversal', id, 'ADVANCE', p.account_code, p.amount_paise); await q.query(`insert into passenger_money(passenger_id,amount_paise,kind,source_id) select m.passenger_id,-m.amount_paise,'payment_reversal',$1 from passenger_money m join booking_passengers x on x.id=m.passenger_id where m.source_id=$1 and m.kind='payment' and x.booking_id=$2`, [id, p.booking_id]); await q.query(`select app.recalc_booking($1,'payment_reversal',$2)`, [p.booking_id, id]); }
-    else { if (p.status !== 'pending') throw bad('This payment is already decided'); await q.query('update payments set status=$2 where id=$1', [id, act === 'verify' ? 'verified' : 'rejected']); if (act === 'verify') await post(q, a, p); }
+    else { if (p.status !== 'pending') throw bad('This payment is already decided'); if (act === 'reject' && !p.received_by && !reason?.trim()) throw bad('Write a reason. The yatri will see it.'); await q.query('update payments set status=$2, reversal_reason=$3 where id=$1', [id, act === 'verify' ? 'verified' : 'rejected', act === 'reject' ? reason ?? null : null]); if (act === 'verify') await post(q, a, p); }
     await audit(q, a, `payment.${act}`, 'payment', id, { ref: p.ref, reason }); }); emit('payments', 'bookings', 'dashboard');
+}
+/** A yatri reports money already sent by UPI or bank. It counts only after the accounts team checks it. */
+export async function reportPayment(db: Db, a: Actor, booking: string, d: any) {
+  const f = z.object({ amount_paise: z.coerce.number().int().positive('Enter an amount'), method: z.enum(['upi', 'bank']), txn_ref: str.min(6, 'Enter the transaction number').max(60) }).parse(d);
+  const r = await db.tx(async q => { if (!await isOwn(q, a, booking)) throw missing('Booking'); const b = await one(q, 'select b.*, y.start_date from bookings b join yatras y on y.id=b.yatra_id where b.id=$1 for update of b', [booking], 'Booking'); if (['cancelled', 'waiting_list', 'completed'].includes(b.status)) throw bad('This booking cannot be paid now');
+    const waiting = (await one(q, `select coalesce(sum(amount_paise),0)::bigint n from payments where booking_id=$1 and status='pending'`, [booking])).n; if (f.amount_paise > b.balance_paise - waiting) throw bad('Enter an amount up to the remaining balance');
+    const p = await one(q, `insert into payments(ref,booking_id,yatra_id,amount_paise,method,status,txn_ref,account_code,remarks) values (app.next_ref('PAY',$1),$2,$3,$4,$5,'pending',$6,'BANK','Reported by the yatri') returning id, ref, status`, [Number(b.start_date.slice(0, 4)), b.id, b.yatra_id, f.amount_paise, f.method, f.txn_ref]); await audit(q, a, 'payment.reported', 'booking', b.id, { ref: p.ref }); return p; });
+  emit('payments', 'bookings', 'dashboard'); return r;
 }
 export async function createOrder(db: Db, a: Actor, booking_id: string, amount: number) {
   return db.tx(async q => { await canSee(q, a, booking_id); const b = await one(q, 'select * from bookings where id=$1', [booking_id]); if (!Number.isInteger(amount) || amount <= 0 || amount > b.balance_paise) throw bad('Enter an amount up to the remaining balance'); if (['cancelled', 'waiting_list'].includes(b.status)) throw bad('This booking cannot be paid now'); return one(q, `insert into payment_attempts(order_ref,booking_id,profile_id,amount_paise) values ($1,$2,$3,$4) returning order_ref, amount_paise, status`, ['order_demo_' + crypto.randomBytes(9).toString('hex'), booking_id, a.id, amount]); });

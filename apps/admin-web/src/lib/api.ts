@@ -8,7 +8,7 @@ export class ApiError extends Error { constructor(public status: number, public 
 export async function api<T = any>(path: string, o: { method?: string; body?: any; form?: FormData } = {}): Promise<T> {
   let r: Response; try { r = await fetch('/api' + path, { method: o.method ?? (o.body || o.form ? 'POST' : 'GET'), headers: { authorization: `Bearer ${token.get() ?? ''}`, ...(o.body ? { 'content-type': 'application/json' } : {}) }, body: o.form ?? (o.body ? JSON.stringify(o.body) : undefined) }); }
   catch { throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check that it is running.'); }
-  if (!r.ok) { const e = await r.json().catch(() => ({})); if (r.status === 401 && token.get() && !path.startsWith('/demo/login')) { token.set(null); location.assign('/login'); } throw new ApiError(r.status, e.error ?? 'ERROR', e.message ?? 'Something went wrong'); }
+  if (!r.ok) { const e = await r.json().catch(() => ({})); if (r.status === 401 && token.get() && !path.startsWith('/demo/login')) { token.set(null); location.assign('/admin/login'); } throw new ApiError(r.status, e.error ?? 'ERROR', e.message ?? 'Something went wrong'); }
   return r.headers.get('content-type')?.includes('json') ? r.json() : (r.blob() as any);
 }
 export const useApi = <T = any>(path: string | null, o: Partial<UseQueryOptions<T>> = {}) => useQuery<T>({ queryKey: [path], queryFn: () => api<T>(path!), enabled: !!path, ...o } as any);
